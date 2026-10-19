@@ -8,40 +8,42 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import me.txmc.lvq.Main;
 import me.txmc.lvq.PlayerQueue;
-import me.txmc.lvq.Reloadable;
 
 import java.time.Duration;
 import java.util.UUID;
 
-import static me.txmc.lvq.util.MessageUtil.sendMessage;
-
-public class PreConnectListener implements Reloadable {
+public class PreConnectListener {
     private final Main plugin;
     private final PlayerQueue normalQueue;
     private final PlayerQueue prioQueue;
-    private String serverFullMessage;
     private boolean unconfiguredLogged;
 
     public PreConnectListener(Main plugin) {
         this.plugin = plugin;
         normalQueue = plugin.getNormalQueue();
         prioQueue = plugin.getPrioQueue();
-        reloadConfig();
     }
 
     @Subscribe
     public void onPreConnect(ServerPreConnectEvent event) {
         Player player = event.getPlayer();
         RegisteredServer server = event.getOriginalServer();
-        if (player.hasPermission("lvq.bypass")) return;
         RegisteredServer mainServer = plugin.getMainServer();
         RegisteredServer queueServer = plugin.getQueueServer();
         if (!isConfigured(mainServer, queueServer)) return;
+        String mainName = mainServer.getServerInfo().getName();
+        if (player.hasPermission("lvq.bypass")) {
+            if (server.getServerInfo().getName().equals(mainName) && !plugin.isMainServerOnline()) {
+                event.setResult(ServerPreConnectEvent.ServerResult.allowed(queueServer));
+            }
+            return;
+        }
         boolean inQueue = prioQueue.isInQueue(player.getUniqueId()) || normalQueue.isInQueue(player.getUniqueId());
         String targetName = server.getServerInfo().getName();
         String queueName = queueServer.getServerInfo().getName();
         if (inQueue) {
             boolean advancingToMain = targetName.equals(mainServer.getServerInfo().getName())
+                    && plugin.isMainServerOnline()
                     && plugin.getQueueWorker().isPendingTransfer(player.getUniqueId());
             if (!targetName.equals(queueName) && !advancingToMain) {
                 event.setResult(ServerPreConnectEvent.ServerResult.denied());
@@ -49,11 +51,12 @@ public class PreConnectListener implements Reloadable {
             return;
         }
         if (targetName.equals(mainServer.getServerInfo().getName()) && (plugin.isAlwaysQueue() || !plugin.doesServerHaveSlot())) {
-            if (isOnQueueServer(player, queueServer)) return;
             if (player.hasPermission("lvq.priority")) {
                 prioQueue.addToQueue(player.getUniqueId());
             } else normalQueue.addToQueue(player.getUniqueId());
-            event.setResult(ServerPreConnectEvent.ServerResult.allowed(queueServer));
+            event.setResult(isOnQueueServer(player, queueServer)
+                    ? ServerPreConnectEvent.ServerResult.denied()
+                    : ServerPreConnectEvent.ServerResult.allowed(queueServer));
         }
     }
 
@@ -72,9 +75,7 @@ public class PreConnectListener implements Reloadable {
             if (!prioQueue.isInQueue(uuid) && !normalQueue.isInQueue(uuid)) return;
             if (!event.getServer().getServerInfo().getName().equals(plugin.getQueueServer().getServerInfo().getName())) return;
             if (!player.getCurrentServer().map(con -> con.getServerInfo().getName().equals(plugin.getQueueServer().getServerInfo().getName())).orElse(false)) return;
-            if (plugin.getServerFullSent().contains(uuid)) return;
-            sendMessage(player, serverFullMessage);
-            plugin.getServerFullSent().add(uuid);
+            plugin.getQueueWorker().notifyWaiting(player);
         }).delay(Duration.ofMillis(500)).schedule();
     }
 
@@ -101,14 +102,5 @@ public class PreConnectListener implements Reloadable {
                 .map(connection -> connection.getServerInfo().getName()
                         .equals(queueServer.getServerInfo().getName()))
                 .orElse(false);
-    }
-
-    @Override
-    public void reloadConfig() {
-        try {
-            serverFullMessage = plugin.getConfig().node("messages", "server-full").getString();
-        } catch (Throwable t) {
-            plugin.getLogger().atError().setCause(t).log("Failed to load config. Please check stacktrace for more info");
-        }
     }
 }

@@ -1,7 +1,6 @@
 package me.txmc.lvq;
 
 import com.google.inject.Inject;
-import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -31,6 +30,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 @Plugin(id = "leeesvelocityqueue",
         name = "LeeesVelocityQueue",
@@ -52,8 +52,8 @@ public class Main implements Reloadable{
     @Getter private final List<Reloadable> reloadables;
 
     @Getter private final Set<UUID> serverFullSent = ConcurrentHashMap.newKeySet();
-    private static final long MAIN_OFFLINE_WARN_INTERVAL_MS = 5000L;
-    private long lastMainOfflineWarn;
+    @Getter private volatile boolean mainServerOnline;
+    private volatile boolean mainServerHasSlot;
     private ScheduledTask queueNotifyTask;
     private ScheduledTask messageTask;
     private ScheduledTask hotbarTitleTask;
@@ -83,7 +83,7 @@ public class Main implements Reloadable{
         server.getEventManager().register(this, new DisconnectListener(this));
         server.getEventManager().register(this, registerReloadable(new ProxyPingListener(this)));
         server.getCommandManager().register(server.getCommandManager().metaBuilder("lvq").plugin(this).build(), new LvqCommand(this));
-        queueWorker = new QueueWorker(this);
+        queueWorker = (QueueWorker) registerReloadable(new QueueWorker(this));
         queueNotifyTask = server.getScheduler().buildTask(this, queueWorker).repeat(Duration.ofSeconds(1)).schedule();
         messageWorker = new MessageWorker(this);
         messageTask = server.getScheduler().buildTask(this, (Runnable) registerReloadable(messageWorker)).repeat(Duration.ofSeconds(messageInterval)).schedule();
@@ -122,7 +122,12 @@ public class Main implements Reloadable{
         String mainServerName = getConfig().node("main-server").getString();
         String queueServerName = getConfig().node("queue-server").getString();
 
+        RegisteredServer previousMainServer = mainServer;
         mainServer = getServer().getServer(mainServerName).orElse(null);
+        if (previousMainServer != mainServer) {
+            mainServerOnline = false;
+            mainServerHasSlot = false;
+        }
         queueServer = getServer().getServer(queueServerName).orElse(null);
         if (mainServer == null) getLogger().atError().log("{} is not a valid server, please ensure that the server name in the lvq configuration file matches the one in velocity.toml", mainServerName);
         if (queueServer == null) getLogger().atError().log("{} is not a valid server, please ensure that the server name in the lvq configuration file matches the one in velocity.toml", queueServerName);
@@ -134,19 +139,40 @@ public class Main implements Reloadable{
     public void showPositionMessage(Player player) {
         if (messageWorker != null) messageWorker.showPosition(player);
     }
+    public String getServerDownMessage() {
+        return getConfig().node("messages", "server-down")
+                .getString("&c8b8t is down. The queue is paused until the server comes back online.");
+    }
+
     public boolean doesServerHaveSlot() {
+        return mainServerOnline && mainServerHasSlot;
+    }
+
+    // Poll from the queue worker, including when nobody is waiting. Event listeners only
+    // read the cached status so a dead backend cannot block a player's login.
+    public void refreshMainServerStatus() {
+        RegisteredServer target = mainServer;
+        boolean online = false;
+        boolean hasSlot = false;
         try {
-            ServerPing ping = getMainServer().ping().join();
-            ServerPing.Players players = ping.getPlayers().orElse(null);
-            if (players == null) return false;
-            return players.getOnline() < maxSlots;
-        } catch (Throwable t) {
-            long now = System.currentTimeMillis();
-            if (now - lastMainOfflineWarn >= MAIN_OFFLINE_WARN_INTERVAL_MS) {
-                lastMainOfflineWarn = now;
-                getLogger().atWarn().log("The main server is offline, players will be queued");
+            if (target != null) {
+                ServerPing ping = target.ping().get(3, TimeUnit.SECONDS);
+                online = true;
+                hasSlot = ping.getPlayers().map(players -> players.getOnline() < maxSlots).orElse(false);
             }
-            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            // A failed or timed-out ping means transfers must wait for the next poll.
+        }
+        if (target != mainServer) return;
+        boolean wasOnline = mainServerOnline;
+        mainServerHasSlot = hasSlot;
+        mainServerOnline = online;
+        if (wasOnline && !online) {
+            getLogger().atWarn().log("The main server is offline; queue transfers are paused");
+        } else if (!wasOnline && online) {
+            getLogger().atInfo().log("The main server is online; queue transfers will resume when a slot is available");
         }
     }
 }

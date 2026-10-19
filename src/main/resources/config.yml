@@ -13,6 +13,9 @@ messages:
   queue-position-hotbar-enabled: false #Whether the hotbar position message is shown
   queue-position-title: "&6Position in queue: &l%d" #Shown as a title on the middle of the screen
   queue-position-title-enabled: false #Whether the title position message is shown
+  server-down: "&c8b8t is down. The queue is paused until the server comes back online."
+  server-down-title: "&c8b8t is down." #Shown in the middle of the screen while the main server is down
+  server-down-title-enabled: true #Independent of queue-position-title-enabled
   server-full: "&r&68b8t is full"
   queue-end: "&6Connecting to 8b8t..."
 #this shows the queue size when you hover over the ping on the server list
@@ -30,6 +33,15 @@ custom-query:
   #-1 for +1 mode i.e 30/31 online, leave empty to disable and use the server's actual max players
   max-players:
 tablist:
+  #Shown while the main server is unreachable; queue positions are preserved.
+  server-down-header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&c8b8t is down"
+    - "&6The queue is paused until the server comes back online."
+    - "&7Your queue position is saved: &l%position%"
+    - ""
   header:
     - ""
     - "&98builders&78tools"

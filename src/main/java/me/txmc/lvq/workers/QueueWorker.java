@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static me.txmc.lvq.util.MessageUtil.sendMessage;
 import static me.txmc.lvq.util.MessageUtil.translateChars;
@@ -22,6 +23,8 @@ public class QueueWorker implements Runnable, Reloadable {
     private static final long RETRY_DELAY_MS = 3000L;
     private static final int MAX_RETRIES = 5;
     private final Main plugin;
+    private final AtomicBoolean running = new AtomicBoolean();
+    private final Set<UUID> offlineMessageSent = ConcurrentHashMap.newKeySet();
     private final PlayerQueue normalQueue;
     private final PlayerQueue prioQueue;
     private final Set<UUID> pendingTransfers = ConcurrentHashMap.newKeySet();
@@ -32,6 +35,7 @@ public class QueueWorker implements Runnable, Reloadable {
     private String queueEndMessage;
     private String serverFullMessage;
     private List<String> tabHeader;
+    private List<String> offlineTabHeader;
     private TextComponent prioFooter;
     private TextComponent normalFooter;
 
@@ -44,13 +48,18 @@ public class QueueWorker implements Runnable, Reloadable {
 
     @Override
     public void run() {
+        if (!running.compareAndSet(false, true)) return;
         try {
             if (plugin.getMainServer() == null || plugin.getQueueServer() == null) return;
+            plugin.refreshMainServerStatus();
+            if (plugin.isMainServerOnline()) offlineMessageSent.clear();
             processQueue(prioQueue);
             processQueue(normalQueue);
             resendPlayersInQueueServer();
         } catch (Throwable t) {
             plugin.getLogger().atWarn().setCause(t).log("Queue worker encountered an unexpected error, continuing next tick");
+        } finally {
+            running.set(false);
         }
     }
 
@@ -87,6 +96,17 @@ public class QueueWorker implements Runnable, Reloadable {
         lastAttempt.remove(uuid);
         retryCount.remove(uuid);
         joinQueue.remove(uuid);
+        offlineMessageSent.remove(uuid);
+    }
+
+    public void notifyWaiting(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (!plugin.isMainServerOnline()) {
+            if (offlineMessageSent.add(uuid)) sendMessage(player, plugin.getServerDownMessage());
+            plugin.getServerFullSent().add(uuid);
+        } else if (plugin.getServerFullSent().add(uuid)) {
+            sendMessage(player, serverFullMessage);
+        }
     }
 
     private void processQueue(PlayerQueue queue) {
@@ -106,9 +126,10 @@ public class QueueWorker implements Runnable, Reloadable {
                     continue;
                 }
                 int queuePos = queue.getQueuePosition(uuid);
+                notifyWaiting(player);
                 updateTablist(player);
                 if (isOnJoinGrace(uuid)) continue;
-                if (queuePos != 1 || !serverHasSlot || pendingTransfers.contains(uuid) || isOnRetryCooldown(uuid)) continue;
+                if (queuePos != 1 || !plugin.isMainServerOnline() || !serverHasSlot || pendingTransfers.contains(uuid) || isOnRetryCooldown(uuid)) continue;
                 if (advancedThisTick) continue;
                 advancedThisTick = true;
                 serverHasSlot = advanceToMainServer(player, queue, serverHasSlot);
@@ -143,16 +164,19 @@ public class QueueWorker implements Runnable, Reloadable {
         boolean advancedThisTick = false;
         for (Player player : plugin.getQueueServer().getPlayersConnected()) {
             try {
-                if (player.hasPermission("lvq.bypass")) continue;
+                if (player.hasPermission("lvq.bypass")) {
+                    if (!plugin.isMainServerOnline()) {
+                        notifyWaiting(player);
+                    } else if (!pendingTransfers.contains(player.getUniqueId()) && !isOnRetryCooldown(player.getUniqueId())) {
+                        serverHasSlot = advanceToMainServer(player, null, serverHasSlot);
+                    }
+                    continue;
+                }
                 UUID uuid = player.getUniqueId();
                 if (pendingTransfers.contains(uuid)) continue;
                 if (prioQueue.isInQueue(uuid) || normalQueue.isInQueue(uuid)) continue;
                 if (player.getCurrentServer().map(con -> con.getServerInfo().getName().equals(plugin.getMainServer().getServerInfo().getName())).orElse(false)) continue;
                 if (plugin.isAlwaysQueue() || !serverHasSlot) {
-                    if (!plugin.getServerFullSent().contains(uuid)) {
-                        sendMessage(player, serverFullMessage);
-                        plugin.getServerFullSent().add(uuid);
-                    }
                     queuePlayer(player);
                     continue;
                 }
@@ -174,6 +198,7 @@ public class QueueWorker implements Runnable, Reloadable {
             cleanupPlayer(uuid);
             return serverHasSlot;
         }
+        if (!plugin.isMainServerOnline()) return false;
         lastAttempt.put(uuid, System.currentTimeMillis());
         sendMessage(player, queueEndMessage);
         pendingTransfers.add(uuid);
@@ -186,6 +211,7 @@ public class QueueWorker implements Runnable, Reloadable {
         } finally {
             pendingTransfers.remove(uuid);
         }
+        plugin.refreshMainServerStatus();
         if (result == null) {
             handleFailedTransfer(player, queue);
             return plugin.doesServerHaveSlot();
@@ -193,8 +219,7 @@ public class QueueWorker implements Runnable, Reloadable {
         switch (result.getStatus()) {
             case SUCCESS:
             case ALREADY_CONNECTED:
-                retryCount.remove(uuid);
-                joinQueue.remove(uuid);
+                cleanupPlayer(uuid);
                 if (queue != null) queue.removeFromQueue(uuid);
                 break;
             case CONNECTION_IN_PROGRESS:
@@ -221,6 +246,7 @@ public class QueueWorker implements Runnable, Reloadable {
         int attempts = retryCount.merge(uuid, 1, Integer::sum);
         if (attempts < MAX_RETRIES) return;
         retryCount.remove(uuid);
+        if (player.hasPermission("lvq.bypass")) return;
         if (!plugin.doesServerHaveSlot()) {
             plugin.getLogger().atInfo().log("{} could not be moved, main server unreachable, keeping {} at the front", player.getUsername(), player.getUsername());
             return;
@@ -236,7 +262,7 @@ public class QueueWorker implements Runnable, Reloadable {
     }
 
     private void queuePlayer(Player player) {
-        plugin.getServerFullSent().add(player.getUniqueId());
+        notifyWaiting(player);
         if (player.hasPermission("lvq.priority")) {
             prioQueue.addToQueue(player.getUniqueId());
         } else {
@@ -252,6 +278,8 @@ public class QueueWorker implements Runnable, Reloadable {
             queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
             serverFullMessage = plugin.getConfig().node("messages", "server-full").getString();
             tabHeader = plugin.getConfig().node("tablist", "header").getList(String.class);
+            offlineTabHeader = plugin.getConfig().node("tablist", "server-down-header")
+                    .getList(String.class, List.of("", "&98builders&78tools", "", plugin.getServerDownMessage(), "&7Your queue position is saved: &l%position%", ""));
             prioFooter = parseFooter(plugin.getConfig().node("tablist", "priority-queue-footer").getList(String.class));
             normalFooter = parseFooter(plugin.getConfig().node("tablist", "normal-queue-footer").getList(String.class));
         } catch (Throwable t) {
@@ -260,7 +288,7 @@ public class QueueWorker implements Runnable, Reloadable {
     }
 
     private TextComponent parseHeader(int posInQueue, PlayerQueue queue) {
-        String raw = String.join("\n", tabHeader);
+        String raw = String.join("\n", plugin.isMainServerOnline() ? tabHeader : offlineTabHeader);
         raw = raw.replace("%position%", String.valueOf(posInQueue));
         raw = raw.replace("%wait%", Utils.getFormattedInterval(posInQueue * 5L * 60L * 1000L));
         return translateChars(raw);

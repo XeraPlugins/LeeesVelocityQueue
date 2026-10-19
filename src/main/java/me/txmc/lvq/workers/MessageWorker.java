@@ -24,6 +24,8 @@ public class MessageWorker implements Runnable, Reloadable {
     private boolean queuePositionHotbarEnabled;
     private String queuePositionTitle;
     private boolean queuePositionTitleEnabled;
+    private String serverDownTitle;
+    private boolean serverDownTitleEnabled;
 
     public MessageWorker(Main plugin) {
         this.plugin = plugin;
@@ -38,14 +40,14 @@ public class MessageWorker implements Runnable, Reloadable {
                 plugin.getServer().getPlayer(uuid).ifPresent(p -> {
                     if (!plugin.getServerFullSent().contains(uuid)) return;
                     if (queuePositionChatEnabled && queuePositionMessage != null && !queuePositionMessage.isEmpty()) {
-                        sendMessage(p, queuePositionMessage, prioQueue.getQueuePosition(uuid));
+                        sendMessage(p, plugin.isMainServerOnline() ? queuePositionMessage : plugin.getServerDownMessage(), prioQueue.getQueuePosition(uuid));
                     }
                 }));
         normalQueue.getUUIDsInQueue().forEach(uuid ->
                 plugin.getServer().getPlayer(uuid).ifPresent(p -> {
                     if (!plugin.getServerFullSent().contains(uuid)) return;
                     if (queuePositionChatEnabled && queuePositionMessage != null && !queuePositionMessage.isEmpty()) {
-                        sendMessage(p, queuePositionMessage, normalQueue.getQueuePosition(uuid));
+                        sendMessage(p, plugin.isMainServerOnline() ? queuePositionMessage : plugin.getServerDownMessage(), normalQueue.getQueuePosition(uuid));
                     }
                 }));
     }
@@ -59,11 +61,14 @@ public class MessageWorker implements Runnable, Reloadable {
         }
         if (position < 0) return;
         if (queuePositionHotbarEnabled && queuePositionHotbar != null && !queuePositionHotbar.isEmpty()) {
-            player.sendActionBar(translateChars(String.format(queuePositionHotbar, position)));
+            player.sendActionBar(translateChars(String.format(plugin.isMainServerOnline() ? queuePositionHotbar : plugin.getServerDownMessage(), position)));
         }
-        if (queuePositionTitleEnabled && queuePositionTitle != null && !queuePositionTitle.isEmpty()) {
+        boolean offline = !plugin.isMainServerOnline();
+        String titleMessage = offline ? serverDownTitle : queuePositionTitle;
+        boolean titleEnabled = offline ? serverDownTitleEnabled : queuePositionTitleEnabled;
+        if (titleEnabled && titleMessage != null && !titleMessage.isEmpty()) {
             Title title = Title.title(
-                    translateChars(String.format(queuePositionTitle, position)),
+                    translateChars(String.format(titleMessage, position)),
                     translateChars(""),
                     Title.Times.times(TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT)
             );
@@ -92,5 +97,7 @@ public class MessageWorker implements Runnable, Reloadable {
         queuePositionHotbarEnabled = plugin.getConfig().node("messages", "queue-position-hotbar-enabled").getBoolean(true);
         queuePositionTitle = plugin.getConfig().node("messages", "queue-position-title").getString("");
         queuePositionTitleEnabled = plugin.getConfig().node("messages", "queue-position-title-enabled").getBoolean(false);
+        serverDownTitle = plugin.getConfig().node("messages", "server-down-title").getString("&c8b8t is down.");
+        serverDownTitleEnabled = plugin.getConfig().node("messages", "server-down-title-enabled").getBoolean(true);
     }
 }

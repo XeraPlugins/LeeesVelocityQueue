@@ -1,0 +1,296 @@
+package me.txmc.lvq;
+
+import com.velocitypowered.api.event.player.ServerPreConnectEvent;
+import com.velocitypowered.api.proxy.ConnectionRequestBuilder;
+import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.ServerConnection;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.proxy.server.ServerInfo;
+import com.velocitypowered.api.proxy.server.ServerPing;
+import me.txmc.lvq.listeners.PreConnectListener;
+import me.txmc.lvq.workers.MessageWorker;
+import me.txmc.lvq.workers.QueueWorker;
+import net.kyori.adventure.text.Component;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
+
+import java.lang.reflect.Field;
+import java.net.InetSocketAddress;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import static me.txmc.lvq.util.MessageUtil.translateChars;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class ServerOutageTest {
+    private Main plugin;
+    private RegisteredServer mainServer;
+    private RegisteredServer queueServer;
+    private ProxyServer proxy;
+    private CommentedConfigurationNode config;
+    private PlayerQueue normalQueue;
+    private PlayerQueue priorityQueue;
+    private QueueWorker worker;
+    private final List<Player> waiting = new ArrayList<>();
+    private final Map<UUID, Player> players = new HashMap<>();
+
+    @BeforeEach
+    void setUp() throws Exception {
+        plugin = mock(Main.class);
+        mainServer = mock(RegisteredServer.class);
+        queueServer = mock(RegisteredServer.class);
+        proxy = mock(ProxyServer.class);
+        normalQueue = new PlayerQueue();
+        priorityQueue = new PlayerQueue();
+        config = YamlConfigurationLoader.builder().path(Path.of("src/main/resources/config.yml")).build().load();
+        config.node("queue-grace-ms").set(0);
+        when(plugin.getConfig()).thenReturn(config);
+        when(plugin.getMainServer()).thenReturn(mainServer);
+        when(plugin.getQueueServer()).thenReturn(queueServer);
+        when(plugin.getServer()).thenReturn(proxy);
+        when(plugin.getNormalQueue()).thenReturn(normalQueue);
+        when(plugin.getPrioQueue()).thenReturn(priorityQueue);
+        when(plugin.getServerFullSent()).thenReturn(java.util.concurrent.ConcurrentHashMap.newKeySet());
+        when(plugin.getLogger()).thenReturn(mock(Logger.class, RETURNS_DEEP_STUBS));
+        when(plugin.getServerDownMessage()).thenCallRealMethod();
+        when(plugin.isMainServerOnline()).thenCallRealMethod();
+        when(plugin.doesServerHaveSlot()).thenCallRealMethod();
+        doCallRealMethod().when(plugin).refreshMainServerStatus();
+        setField("mainServer", mainServer);
+        setField("maxSlots", 400);
+        when(mainServer.getServerInfo()).thenReturn(new ServerInfo("8b8t", new InetSocketAddress("localhost", 25566)));
+        when(queueServer.getServerInfo()).thenReturn(new ServerInfo("queue", new InetSocketAddress("localhost", 25567)));
+        when(queueServer.getPlayersConnected()).thenAnswer(invocation -> new ArrayList<>(waiting));
+        when(proxy.getPlayer(any(UUID.class))).thenAnswer(invocation -> Optional.ofNullable(players.get(invocation.getArgument(0))));
+        offline();
+        worker = new QueueWorker(plugin);
+        when(plugin.getQueueWorker()).thenReturn(worker);
+    }
+
+    @Test
+    void distinguishesOfflineFullAndAvailableServers() {
+        plugin.refreshMainServerStatus();
+        assertFalse(plugin.isMainServerOnline());
+        assertFalse(plugin.doesServerHaveSlot());
+        online(400);
+        plugin.refreshMainServerStatus();
+        assertTrue(plugin.isMainServerOnline());
+        assertFalse(plugin.doesServerHaveSlot());
+        online(399);
+        plugin.refreshMainServerStatus();
+        assertTrue(plugin.isMainServerOnline());
+        assertTrue(plugin.doesServerHaveSlot());
+        offline();
+        plugin.refreshMainServerStatus();
+        assertFalse(plugin.isMainServerOnline());
+        assertFalse(plugin.doesServerHaveSlot());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void pingTimeoutPausesTransfers() throws Exception {
+        online(0);
+        plugin.refreshMainServerStatus();
+        CompletableFuture<ServerPing> stalledPing = mock(CompletableFuture.class);
+        when(stalledPing.get(3, TimeUnit.SECONDS)).thenThrow(new TimeoutException());
+        when(mainServer.ping()).thenReturn(stalledPing);
+        plugin.refreshMainServerStatus();
+        assertFalse(plugin.isMainServerOnline());
+        assertFalse(plugin.doesServerHaveSlot());
+    }
+
+    @Test
+    void pingWithoutPlayerCountsIsOnlineButCannotAdvanceRegularPlayers() {
+        when(mainServer.ping()).thenReturn(CompletableFuture.completedFuture(new ServerPing(
+                new ServerPing.Version(0, "test"), null, Component.empty(), null)));
+        plugin.refreshMainServerStatus();
+        assertTrue(plugin.isMainServerOnline());
+        assertFalse(plugin.doesServerHaveSlot());
+    }
+
+    @Test
+    void outagePreservesBothQueuesAndSendsOneImmediateNotification() throws Exception {
+        Player first = player(false, false);
+        Player second = player(false, false);
+        Player priority = player(true, false);
+        normalQueue.addToQueue(first.getUniqueId());
+        normalQueue.addToQueue(second.getUniqueId());
+        priorityQueue.addToQueue(priority.getUniqueId());
+        worker.run();
+        worker.run();
+        assertEquals(List.of(first.getUniqueId(), second.getUniqueId()), normalQueue.getUUIDsInQueue());
+        assertEquals(List.of(priority.getUniqueId()), priorityQueue.getUUIDsInQueue());
+        for (Player player : List.of(first, second, priority)) {
+            verify(player, never()).createConnectionRequest(mainServer);
+            verify(player, times(1)).sendMessage(translateChars(plugin.getServerDownMessage()));
+        }
+        verify(first, times(2)).sendPlayerListHeaderAndFooter(containsOfflineHeader(1), any());
+    }
+
+    @Test
+    void playersJoiningDuringAnOutageWaitAndAutomaticallyTransferOnRecovery() {
+        Player normal = player(false, false);
+        Player priority = player(true, false);
+        worker.run();
+        assertTrue(normalQueue.isInQueue(normal.getUniqueId()));
+        assertTrue(priorityQueue.isInQueue(priority.getUniqueId()));
+        online(0);
+        worker.run();
+        verify(priority).createConnectionRequest(mainServer);
+        verify(normal).createConnectionRequest(mainServer);
+        assertEquals(0, normalQueue.queueLength());
+        assertEquals(0, priorityQueue.queueLength());
+    }
+
+    @Test
+    void reachableFullServerUsesFullMessageAndDoesNotAdvance() {
+        Player player = player(false, false);
+        online(400);
+        worker.run();
+        verify(player).sendMessage(translateChars(config.node("messages", "server-full").getString()));
+        verify(player, never()).sendMessage(translateChars(plugin.getServerDownMessage()));
+        verify(player, never()).createConnectionRequest(mainServer);
+        assertTrue(normalQueue.isInQueue(player.getUniqueId()));
+    }
+
+    @Test
+    void failedTransferPausesBothQueuesAsSoonAsBackendGoesOffline() {
+        Player priority = player(true, false);
+        Player normal = player(false, false);
+        priorityQueue.addToQueue(priority.getUniqueId());
+        normalQueue.addToQueue(normal.getUniqueId());
+        online(0);
+        ConnectionRequestBuilder request = priority.createConnectionRequest(mainServer);
+        doAnswer(invocation -> {
+            offline();
+            return CompletableFuture.failedFuture(new IllegalStateException("Server stopped"));
+        }).when(request).connect();
+        clearInvocations(priority);
+        worker.run();
+        assertFalse(plugin.isMainServerOnline());
+        assertTrue(priorityQueue.isInQueue(priority.getUniqueId()));
+        assertTrue(normalQueue.isInQueue(normal.getUniqueId()));
+        verify(normal, never()).createConnectionRequest(mainServer);
+        worker.run();
+        verify(priority, times(1)).createConnectionRequest(mainServer);
+    }
+
+    @Test
+    void bypassPlayersWaitOfflineAndResumeEvenWhenServerIsFull() {
+        Player bypass = player(false, true);
+        worker.run();
+        verify(bypass, never()).createConnectionRequest(mainServer);
+        verify(bypass).sendMessage(translateChars(plugin.getServerDownMessage()));
+        online(400);
+        worker.run();
+        verify(bypass).createConnectionRequest(mainServer);
+    }
+
+    @Test
+    void preConnectRedirectsBothRegularAndBypassPlayersWhileOffline() {
+        PreConnectListener listener = new PreConnectListener(plugin);
+        for (boolean bypass : List.of(false, true)) {
+            Player player = player(false, bypass);
+            when(player.getCurrentServer()).thenReturn(Optional.empty());
+            ServerPreConnectEvent event = new ServerPreConnectEvent(player, mainServer);
+            listener.onPreConnect(event);
+            assertEquals(Optional.of(queueServer), event.getResult().getServer());
+        }
+    }
+
+    @Test
+    void unqueuedPlayerAlreadyOnQueueServerCannotConnectToOfflineMainServer() {
+        Player player = player(false, false);
+        ServerPreConnectEvent event = new ServerPreConnectEvent(player, mainServer);
+        new PreConnectListener(plugin).onPreConnect(event);
+        assertFalse(event.getResult().isAllowed());
+        assertTrue(normalQueue.isInQueue(player.getUniqueId()));
+    }
+
+    @Test
+    void periodicChatReplacesQueuePositionWithOutageMessageAndRestoresIt() {
+        Player player = player(false, false);
+        normalQueue.addToQueue(player.getUniqueId());
+        plugin.getServerFullSent().add(player.getUniqueId());
+        MessageWorker messages = new MessageWorker(plugin);
+        messages.run();
+        verify(player).sendMessage(translateChars(plugin.getServerDownMessage()));
+        online(400);
+        plugin.refreshMainServerStatus();
+        messages.run();
+        verify(player).sendMessage(translateChars(String.format(config.node("messages", "queue-position").getString(), 1)));
+    }
+
+    @Test
+    void oldConfigurationsReceiveOutageDefaults() throws Exception {
+        config.node("messages", "server-down").raw(null);
+        config.node("tablist", "server-down-header").raw(null);
+        worker.reloadConfig();
+        Player player = player(false, false);
+        normalQueue.addToQueue(player.getUniqueId());
+        worker.run();
+        verify(player).sendMessage(translateChars("&c8b8t is down. The queue is paused until the server comes back online."));
+        verify(player).sendPlayerListHeaderAndFooter(any(), any());
+    }
+
+    private Component containsOfflineHeader(int position) throws Exception {
+        String header = String.join("\n", config.node("tablist", "server-down-header").getList(String.class, List.of()));
+        return eq(translateChars(header.replace("%position%", String.valueOf(position))));
+    }
+
+    private void offline() {
+        when(mainServer.ping()).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("Connection refused")));
+    }
+
+    private void online(int count) {
+        ServerPing ping = new ServerPing(new ServerPing.Version(0, "test"),
+                new ServerPing.Players(count, 400, List.of()), Component.empty(), null);
+        when(mainServer.ping()).thenReturn(CompletableFuture.completedFuture(ping));
+    }
+
+    private Player player(boolean priority, boolean bypass) {
+        Player player = mock(Player.class);
+        UUID uuid = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(uuid);
+        when(player.getUsername()).thenReturn(uuid.toString());
+        when(player.isActive()).thenReturn(true);
+        when(player.hasPermission("lvq.priority")).thenReturn(priority);
+        when(player.hasPermission("lvq.bypass")).thenReturn(bypass);
+        ServerConnection connection = mock(ServerConnection.class);
+        when(connection.getServerInfo()).thenAnswer(invocation -> queueServer.getServerInfo());
+        when(player.getCurrentServer()).thenReturn(Optional.of(connection));
+        ConnectionRequestBuilder request = mock(ConnectionRequestBuilder.class);
+        when(player.createConnectionRequest(mainServer)).thenReturn(request);
+        ConnectionRequestBuilder.Result result = mock(ConnectionRequestBuilder.Result.class);
+        when(result.getStatus()).thenReturn(ConnectionRequestBuilder.Status.SUCCESS);
+        when(request.connect()).thenAnswer(invocation -> {
+            waiting.remove(player);
+            when(connection.getServerInfo()).thenAnswer(ignored -> mainServer.getServerInfo());
+            return CompletableFuture.completedFuture(result);
+        });
+        players.put(uuid, player);
+        waiting.add(player);
+        clearInvocations(player);
+        return player;
+    }
+
+    private void setField(String name, Object value) throws Exception {
+        Field field = Main.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(plugin, value);
+    }
+}
