@@ -31,6 +31,9 @@ public class MessageWorker implements Runnable, Reloadable {
     private boolean queuePositionTitleEnabled;
     private String serverDownTitle;
     private boolean serverDownTitleEnabled;
+    private String queueEndMessage;
+    private boolean queueEndTitleEnabled;
+    private boolean queueEndHotbarEnabled;
 
     public MessageWorker(Main plugin) {
         this.plugin = plugin;
@@ -77,6 +80,16 @@ public class MessageWorker implements Runnable, Reloadable {
         }
     }
 
+    /**
+     * Shows the queue-end ("Connecting to ...") message on the title and hotbar when a player is
+     * being moved to the main server, if enabled. The chat copy is sent by the queue worker.
+     */
+    public void showConnecting(Player player) {
+        if (isBlank(queueEndMessage)) return;
+        if (queueEndHotbarEnabled) player.sendActionBar(translateChars(queueEndMessage));
+        if (queueEndTitleEnabled) player.showTitle(Title.title(translateChars(queueEndMessage), Component.empty(), TITLE_TIMES));
+    }
+
     /** Refreshes the hotbar and title for every queued player. Runs once a second. */
     public void refreshAll() {
         boolean offline = !plugin.isMainServerOnline();
@@ -92,7 +105,11 @@ public class MessageWorker implements Runnable, Reloadable {
         List<UUID> uuids = queue.getUUIDsInQueue();
         for (int i = 0; i < uuids.size(); i++) {
             int position = i + 1;
-            plugin.getServer().getPlayer(uuids.get(i)).ifPresent(p -> showPosition(p, position));
+            UUID uuid = uuids.get(i);
+            // Don't replace the "Connecting to ..." title/hotbar while the transfer is running.
+            QueueWorker queueWorker = plugin.getQueueWorker();
+            if (queueWorker != null && queueWorker.isPendingTransfer(uuid)) continue;
+            plugin.getServer().getPlayer(uuid).ifPresent(p -> showPosition(p, position));
         }
     }
 
@@ -110,5 +127,8 @@ public class MessageWorker implements Runnable, Reloadable {
         queuePositionTitleEnabled = plugin.getConfig().node("messages", "queue-position-title-enabled").getBoolean(false);
         serverDownTitle = plugin.getConfig().node("messages", "server-down-title").getString("&c8b8t is down.");
         serverDownTitleEnabled = plugin.getConfig().node("messages", "server-down-title-enabled").getBoolean(true);
+        queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
+        queueEndTitleEnabled = plugin.getConfig().node("messages", "queue-end-title-enabled").getBoolean(true);
+        queueEndHotbarEnabled = plugin.getConfig().node("messages", "queue-end-hotbar-enabled").getBoolean(true);
     }
 }

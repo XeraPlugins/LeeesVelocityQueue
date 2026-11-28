@@ -321,6 +321,35 @@ class ServerOutageTest {
         assertTrue(normalQueue.isInQueue(player.getUniqueId()));
     }
 
+    @Test
+    void connectingMessageIsShownOnTitleAndHotbarWhenEnabled() {
+        Player player = player(false, false);
+        MessageWorker messages = new MessageWorker(plugin);
+        messages.showConnecting(player);
+        Component connecting = translateChars(config.node("messages", "queue-end").getString());
+        verify(player).sendActionBar(connecting);
+        verify(player).showTitle(argThat(title -> title.title().equals(connecting)));
+    }
+
+    @Test
+    void connectingTitleAndHotbarCanBeTurnedOff() throws Exception {
+        config.node("messages", "queue-end-title-enabled").set(false);
+        config.node("messages", "queue-end-hotbar-enabled").set(false);
+        Player player = player(false, false);
+        new MessageWorker(plugin).showConnecting(player);
+        verify(player, never()).sendActionBar(any(Component.class));
+        verify(player, never()).showTitle(any());
+    }
+
+    @Test
+    void transferShowsConnectingMessage() {
+        Player player = player(false, false);
+        normalQueue.addToQueue(player.getUniqueId());
+        online(0);
+        worker.run();
+        verify(plugin).showConnectingMessage(player);
+    }
+
     private void rejectConnections(Player player) {
         ConnectionRequestBuilder.Result result = mock(ConnectionRequestBuilder.Result.class);
         when(result.getStatus()).thenReturn(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED);
