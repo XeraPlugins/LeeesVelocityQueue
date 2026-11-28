@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 
 @Plugin(id = "leeesvelocityqueue",
         name = "LeeesVelocityQueue",
-        version = "1.3.0-RELEASE", description = "A 2b2t like queue plugin for Velocity",
+        version = "1.3.1-RELEASE", description = "A 2b2t like queue plugin for Velocity",
         authors = {"254n_m", "Leeewith3Es"})
 public class Main implements Reloadable {
     private static final long PING_TIMEOUT_SECONDS = 3L;

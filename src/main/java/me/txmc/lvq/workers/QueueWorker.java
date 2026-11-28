@@ -41,6 +41,10 @@ public class QueueWorker implements Runnable, Reloadable {
     private final Map<UUID, Integer> retryCount = new ConcurrentHashMap<>();
     private final Map<UUID, Long> joinQueue = new ConcurrentHashMap<>();
     private final ArrayDeque<Long> recentTransfers = new ArrayDeque<>();
+    private final Set<UUID> evacuating = ConcurrentHashMap.newKeySet();
+    private long offlineSince;
+    private boolean queueOnMainDown;
+    private long mainDownMoveDelayMs;
     private long queueGraceMs;
     private String queueEndMessage;
     private String serverFullMessage;
@@ -64,7 +68,14 @@ public class QueueWorker implements Runnable, Reloadable {
             if (plugin.getMainServer() == null || queueServer == null) return;
             plugin.refreshMainServerStatus();
             boolean online = plugin.isMainServerOnline();
-            if (online) offlineMessageSent.clear();
+            if (online) {
+                offlineMessageSent.clear();
+                offlineSince = 0L;
+            } else {
+                long now = System.currentTimeMillis();
+                if (offlineSince == 0L) offlineSince = now;
+                if (queueOnMainDown && now - offlineSince >= mainDownMoveDelayMs) moveEveryoneOffMainServer(queueServer);
+            }
             // Admit as many players as there are free slots, minus transfers still in flight,
             // capped per tick so the main server is not flooded with joins at once.
             int budget = online
@@ -79,6 +90,40 @@ public class QueueWorker implements Runnable, Reloadable {
             plugin.getLogger().atWarn().setCause(t).log("Queue worker encountered an unexpected error, continuing next tick");
         } finally {
             running.set(false);
+        }
+    }
+
+    /**
+     * The main server stopped answering pings, but players can stay attached to a frozen or
+     * half-dead backend until their connection times out. Put them in the queue and send them
+     * to the queue server so they wait there with their place saved. Bypass players are moved
+     * too but not queued; they go back as soon as the main server is online again.
+     */
+    private void moveEveryoneOffMainServer(RegisteredServer queueServer) {
+        RegisteredServer mainServer = plugin.getMainServer();
+        int moved = 0;
+        for (Player player : mainServer.getPlayersConnected()) {
+            UUID uuid = player.getUniqueId();
+            if (!player.isActive() || pendingTransfers.contains(uuid) || !evacuating.add(uuid)) continue;
+            try {
+                if (!player.hasPermission("lvq.bypass") && !prioQueue.isInQueue(uuid) && !normalQueue.isInQueue(uuid)) {
+                    requeuePlayer(player);
+                }
+                ConnectionRequestBuilder request = player.createConnectionRequest(queueServer);
+                CompletableFuture<ConnectionRequestBuilder.Result> future = request == null ? null : request.connect();
+                if (future == null) {
+                    evacuating.remove(uuid);
+                } else {
+                    future.whenComplete((result, error) -> evacuating.remove(uuid));
+                }
+                moved++;
+            } catch (Throwable t) {
+                evacuating.remove(uuid);
+                plugin.getLogger().atWarn().setCause(t).log("Failed to move {} off the main server", player.getUsername());
+            }
+        }
+        if (moved > 0) {
+            plugin.getLogger().atInfo().log("The main server is down; moving {} player(s) to the queue server", moved);
         }
     }
 
@@ -113,6 +158,7 @@ public class QueueWorker implements Runnable, Reloadable {
 
     public void cleanupPlayer(UUID uuid) {
         pendingTransfers.remove(uuid);
+        evacuating.remove(uuid);
         lastAttempt.remove(uuid);
         retryCount.remove(uuid);
         joinQueue.remove(uuid);
@@ -343,6 +389,8 @@ public class QueueWorker implements Runnable, Reloadable {
     public void reloadConfig() {
         try {
             queueGraceMs = plugin.getConfig().node("queue-grace-ms").getLong(5000L);
+            queueOnMainDown = plugin.getConfig().node("queue-on-main-down").getBoolean(true);
+            mainDownMoveDelayMs = Math.max(0L, plugin.getConfig().node("main-down-move-delay-seconds").getLong(10L)) * 1000L;
             queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
             serverFullMessage = plugin.getConfig().node("messages", "server-full").getString();
             tabHeader = String.join("\n", plugin.getConfig().node("tablist", "header").getList(String.class, List.of()));

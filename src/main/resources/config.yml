@@ -1,9 +1,11 @@
-#LeeesVelocityQueue Version: 1.3.0 RELEASE
+#LeeesVelocityQueue Version: 1.3.1 RELEASE
 queue-server: "queue"
 main-server: "8b8t"
 main-server-slots: 400
 always-queue: true #When true, players will always be queued even when the main server is not full
-requeue-on-main-kick: true #When true, players kicked from the main server are re-added to the queue (covers main server going down)
+requeue-on-main-kick: true #When true, players kicked from the main server are re-added to the queue and sent to the queue server (covers main server shutdowns and crashes)
+queue-on-main-down: true #When true, players still on the main server after it stops responding are added to the queue and sent to the queue server
+main-down-move-delay-seconds: 10 #How long the main server must be unreachable before players are moved off it
 queue-grace-ms: 3000 #Delay in milliseconds before a player is sent from the queue server to the main server
 transfers-per-second: 3 #Most players moved from the queue to the main server each second while slots are free
 messages:

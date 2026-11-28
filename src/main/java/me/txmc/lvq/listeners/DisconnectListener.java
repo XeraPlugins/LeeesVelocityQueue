@@ -35,18 +35,23 @@ public class DisconnectListener {
     public void onKick(KickedFromServerEvent event) {
         if (!plugin.isRequeueOnMainKick()) return;
         Player player = event.getPlayer();
-        if (player.hasPermission("lvq.bypass")) return;
         RegisteredServer mainServer = plugin.getMainServer();
         RegisteredServer queueServer = plugin.getQueueServer();
         if (mainServer == null || queueServer == null) return;
         if (!event.getServer().getServerInfo().getName().equals(mainServer.getServerInfo().getName())) return;
         if (event.kickedDuringServerConnect()) return;
+        if (player.hasPermission("lvq.bypass")) {
+            // Bypass players skip the queue but still wait on the queue server instead of being
+            // disconnected; they go straight back once the main server is online.
+            event.setResult(KickedFromServerEvent.RedirectPlayer.create(queueServer, event.getServerKickReason().orElse(null)));
+            return;
+        }
         UUID uuid = player.getUniqueId();
-        if (prioQueue.isInQueue(uuid) || normalQueue.isInQueue(uuid)) return;
-        plugin.getQueueWorker().requeuePlayer(player);
+        boolean alreadyQueued = prioQueue.isInQueue(uuid) || normalQueue.isInQueue(uuid);
+        if (!alreadyQueued) plugin.getQueueWorker().requeuePlayer(player);
         // Let Velocity move the player to the queue server itself instead of racing it with a
         // second connection request. The kick reason is shown so they know why they left main.
         event.setResult(KickedFromServerEvent.RedirectPlayer.create(queueServer, event.getServerKickReason().orElse(null)));
-        plugin.getLogger().atInfo().log("{} was kicked from the main server, re-adding them to the queue", player.getUsername());
+        if (!alreadyQueued) plugin.getLogger().atInfo().log("{} was kicked from the main server, re-adding them to the queue", player.getUsername());
     }
 }
