@@ -20,7 +20,7 @@ public class MessageWorker implements Runnable, Reloadable {
     private static final Duration TITLE_STAY = Duration.ofMillis(5000L);
     private static final Duration TITLE_FADE_OUT = Duration.ZERO;
     private static final Title.Times TITLE_TIMES = Title.Times.times(TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
-    static final String DEFAULT_SERVER_DOWN = "&c8b8t is down. The queue temporarily paused";
+    static final String DEFAULT_SERVER_DOWN = "&c8b8t is down. The queue is temporarily paused";
     private final Main plugin;
     private final PlayerQueue prioQueue;
     private final PlayerQueue normalQueue;

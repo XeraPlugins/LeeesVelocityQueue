@@ -17,7 +17,7 @@ messages:
   queue-position-title: "&6Position in queue: &l%d" #Shown as a title on the middle of the screen
   queue-position-title-enabled: true #Whether the title position message is shown
   server-full: "&r&68b8t is full"
-  server-down: "&c8b8t is down. The queue temporarily paused" #Sent in chat with the queue position message while the main server is down, empty "" to disable
+  server-down: "&c8b8t is down. The queue is temporarily paused" #Sent in chat with the queue position message while the main server is down, empty "" to disable
   queue-end: "&6Connecting to 8b8t..." #Sent in chat when a player is moved from the queue to the main server
   queue-end-title-enabled: true #Also show the queue-end message as a title on the middle of the screen
   queue-end-hotbar-enabled: true #Also show the queue-end message above the hotbar

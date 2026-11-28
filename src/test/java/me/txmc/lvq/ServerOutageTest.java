@@ -39,7 +39,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class ServerOutageTest {
-    private static final String SERVER_DOWN = "&c8b8t is down. The queue temporarily paused";
+    private static final String SERVER_DOWN = "&c8b8t is down. The queue is temporarily paused";
     private Main plugin;
     private RegisteredServer mainServer;
     private RegisteredServer queueServer;
@@ -265,7 +265,7 @@ class ServerOutageTest {
         normalQueue.addToQueue(player.getUniqueId());
         plugin.getServerFullSent().add(player.getUniqueId());
         new MessageWorker(plugin).run();
-        verify(player).sendMessage(translateChars("&c8b8t is down. The queue temporarily paused"));
+        verify(player).sendMessage(translateChars("&c8b8t is down. The queue is temporarily paused"));
     }
 
     @Test
