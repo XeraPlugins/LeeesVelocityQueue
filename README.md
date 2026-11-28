@@ -66,6 +66,10 @@ back of the queue. The `%wait%` tab list placeholder is estimated from how quick
 players actually left the queue over the last 15 minutes. `custom-query.enable` turns
 the server-list hover text on or off.
 
+When a player is moved to the main server, the `messages.queue-end` message ("Connecting
+to 8b8t...") is sent in chat and, by default, also shown as a title and above the hotbar.
+Turn those off with `messages.queue-end-title-enabled` and `messages.queue-end-hotbar-enabled`.
+
 Customize `messages.server-down` and `tablist.server-down-header` for the outage
 message. During an outage, enabled queue chat and hotbar messages also show the
 server-down message. The separate on-screen title uses `messages.server-down-title`

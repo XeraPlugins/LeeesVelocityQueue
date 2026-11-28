@@ -159,6 +159,10 @@ public class Main implements Reloadable {
         if (messageWorker != null) messageWorker.showPosition(player);
     }
 
+    public void showConnectingMessage(Player player) {
+        if (messageWorker != null) messageWorker.showConnecting(player);
+    }
+
     public String getServerDownMessage() {
         return getConfig().node("messages", "server-down")
                 .getString("&c8b8t is down. The queue is paused until the server comes back online.");

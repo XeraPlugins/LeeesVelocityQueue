@@ -18,7 +18,9 @@ messages:
   server-down-title: "&c8b8t is down." #Shown in the middle of the screen while the main server is down
   server-down-title-enabled: true #Independent of queue-position-title-enabled
   server-full: "&r&68b8t is full"
-  queue-end: "&6Connecting to 8b8t..."
+  queue-end: "&6Connecting to 8b8t..." #Sent in chat when a player is moved from the queue to the main server
+  queue-end-title-enabled: true #Also show the queue-end message as a title on the middle of the screen
+  queue-end-hotbar-enabled: true #Also show the queue-end message above the hotbar
 #this shows the queue size when you hover over the ping on the server list
 custom-query:
   enable: false

@@ -225,6 +225,7 @@ public class QueueWorker implements Runnable, Reloadable {
         if (!pendingTransfers.add(uuid)) return false;
         lastAttempt.put(uuid, System.currentTimeMillis());
         sendMessage(player, queueEndMessage);
+        plugin.showConnectingMessage(player);
         CompletableFuture<ConnectionRequestBuilder.Result> future;
         try {
             future = player.createConnectionRequest(plugin.getMainServer()).connect();
