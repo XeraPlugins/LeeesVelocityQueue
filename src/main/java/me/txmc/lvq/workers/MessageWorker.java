@@ -4,10 +4,14 @@ import com.velocitypowered.api.proxy.Player;
 import me.txmc.lvq.Main;
 import me.txmc.lvq.PlayerQueue;
 import me.txmc.lvq.Reloadable;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 
+import static me.txmc.lvq.util.MessageUtil.format;
 import static me.txmc.lvq.util.MessageUtil.sendMessage;
 import static me.txmc.lvq.util.MessageUtil.translateChars;
 
@@ -15,6 +19,7 @@ public class MessageWorker implements Runnable, Reloadable {
     private static final Duration TITLE_FADE_IN = Duration.ZERO;
     private static final Duration TITLE_STAY = Duration.ofMillis(5000L);
     private static final Duration TITLE_FADE_OUT = Duration.ZERO;
+    private static final Title.Times TITLE_TIMES = Title.Times.times(TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
     private final Main plugin;
     private final PlayerQueue prioQueue;
     private final PlayerQueue normalQueue;
@@ -34,59 +39,65 @@ public class MessageWorker implements Runnable, Reloadable {
         reloadConfig();
     }
 
+    /** Periodic chat position message. */
     @Override
     public void run() {
-        prioQueue.getUUIDsInQueue().forEach(uuid ->
-                plugin.getServer().getPlayer(uuid).ifPresent(p -> {
-                    if (!plugin.getServerFullSent().contains(uuid)) return;
-                    if (queuePositionChatEnabled && queuePositionMessage != null && !queuePositionMessage.isEmpty()) {
-                        sendMessage(p, plugin.isMainServerOnline() ? queuePositionMessage : plugin.getServerDownMessage(), prioQueue.getQueuePosition(uuid));
-                    }
-                }));
-        normalQueue.getUUIDsInQueue().forEach(uuid ->
-                plugin.getServer().getPlayer(uuid).ifPresent(p -> {
-                    if (!plugin.getServerFullSent().contains(uuid)) return;
-                    if (queuePositionChatEnabled && queuePositionMessage != null && !queuePositionMessage.isEmpty()) {
-                        sendMessage(p, plugin.isMainServerOnline() ? queuePositionMessage : plugin.getServerDownMessage(), normalQueue.getQueuePosition(uuid));
-                    }
-                }));
+        if (!queuePositionChatEnabled || isBlank(queuePositionMessage)) return;
+        String message = plugin.isMainServerOnline() ? queuePositionMessage : plugin.getServerDownMessage();
+        sendChat(prioQueue, message);
+        sendChat(normalQueue, message);
+    }
+
+    private void sendChat(PlayerQueue queue, String message) {
+        List<UUID> uuids = queue.getUUIDsInQueue();
+        for (int i = 0; i < uuids.size(); i++) {
+            UUID uuid = uuids.get(i);
+            if (!plugin.getServerFullSent().contains(uuid)) continue;
+            int position = i + 1;
+            plugin.getServer().getPlayer(uuid).ifPresent(p -> sendMessage(p, message, position));
+        }
     }
 
     public void showPosition(Player player) {
-        int position = -1;
-        if (prioQueue.isInQueue(player.getUniqueId())) {
-            position = prioQueue.getQueuePosition(player.getUniqueId());
-        } else if (normalQueue.isInQueue(player.getUniqueId())) {
-            position = normalQueue.getQueuePosition(player.getUniqueId());
-        }
+        int position = prioQueue.getQueuePosition(player.getUniqueId());
+        if (position < 0) position = normalQueue.getQueuePosition(player.getUniqueId());
+        showPosition(player, position);
+    }
+
+    private void showPosition(Player player, int position) {
         if (position < 0) return;
-        if (queuePositionHotbarEnabled && queuePositionHotbar != null && !queuePositionHotbar.isEmpty()) {
-            player.sendActionBar(translateChars(String.format(plugin.isMainServerOnline() ? queuePositionHotbar : plugin.getServerDownMessage(), position)));
-        }
         boolean offline = !plugin.isMainServerOnline();
+        if (queuePositionHotbarEnabled && !isBlank(queuePositionHotbar)) {
+            player.sendActionBar(translateChars(format(offline ? plugin.getServerDownMessage() : queuePositionHotbar, position)));
+        }
         String titleMessage = offline ? serverDownTitle : queuePositionTitle;
         boolean titleEnabled = offline ? serverDownTitleEnabled : queuePositionTitleEnabled;
-        if (titleEnabled && titleMessage != null && !titleMessage.isEmpty()) {
-            Title title = Title.title(
-                    translateChars(String.format(titleMessage, position)),
-                    translateChars(""),
-                    Title.Times.times(TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT)
-            );
-            player.showTitle(title);
+        if (titleEnabled && !isBlank(titleMessage)) {
+            player.showTitle(Title.title(translateChars(format(titleMessage, position)), Component.empty(), TITLE_TIMES));
         }
     }
 
+    /** Refreshes the hotbar and title for every queued player. Runs once a second. */
     public void refreshAll() {
-        prioQueue.getUUIDsInQueue().forEach(uuid ->
-                plugin.getServer().getPlayer(uuid).ifPresent(p -> {
-                    plugin.getQueueWorker().updateTablist(p);
-                    showPosition(p);
-                }));
-        normalQueue.getUUIDsInQueue().forEach(uuid ->
-                plugin.getServer().getPlayer(uuid).ifPresent(p -> {
-                    plugin.getQueueWorker().updateTablist(p);
-                    showPosition(p);
-                }));
+        boolean offline = !plugin.isMainServerOnline();
+        boolean hotbar = queuePositionHotbarEnabled && !isBlank(queuePositionHotbar);
+        boolean title = offline ? serverDownTitleEnabled && !isBlank(serverDownTitle)
+                : queuePositionTitleEnabled && !isBlank(queuePositionTitle);
+        if (!hotbar && !title) return;
+        refresh(prioQueue);
+        refresh(normalQueue);
+    }
+
+    private void refresh(PlayerQueue queue) {
+        List<UUID> uuids = queue.getUUIDsInQueue();
+        for (int i = 0; i < uuids.size(); i++) {
+            int position = i + 1;
+            plugin.getServer().getPlayer(uuids.get(i)).ifPresent(p -> showPosition(p, position));
+        }
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isEmpty();
     }
 
     @Override

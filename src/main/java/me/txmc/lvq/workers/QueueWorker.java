@@ -2,17 +2,23 @@ package me.txmc.lvq.workers;
 
 import com.velocitypowered.api.proxy.ConnectionRequestBuilder;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import me.txmc.lvq.Main;
 import me.txmc.lvq.PlayerQueue;
 import me.txmc.lvq.Reloadable;
 import me.txmc.lvq.util.Utils;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -22,6 +28,9 @@ import static me.txmc.lvq.util.MessageUtil.translateChars;
 public class QueueWorker implements Runnable, Reloadable {
     private static final long RETRY_DELAY_MS = 3000L;
     private static final int MAX_RETRIES = 5;
+    private static final long DEFAULT_MS_PER_POSITION = 5L * 60L * 1000L;
+    private static final long WAIT_WINDOW_MS = 15L * 60L * 1000L;
+    private static final long MIN_WAIT_SPAN_MS = 5L * 60L * 1000L;
     private final Main plugin;
     private final AtomicBoolean running = new AtomicBoolean();
     private final Set<UUID> offlineMessageSent = ConcurrentHashMap.newKeySet();
@@ -31,11 +40,12 @@ public class QueueWorker implements Runnable, Reloadable {
     private final Map<UUID, Long> lastAttempt = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> retryCount = new ConcurrentHashMap<>();
     private final Map<UUID, Long> joinQueue = new ConcurrentHashMap<>();
+    private final ArrayDeque<Long> recentTransfers = new ArrayDeque<>();
     private long queueGraceMs;
     private String queueEndMessage;
     private String serverFullMessage;
-    private List<String> tabHeader;
-    private List<String> offlineTabHeader;
+    private String tabHeader;
+    private String offlineTabHeader;
     private TextComponent prioFooter;
     private TextComponent normalFooter;
 
@@ -50,12 +60,21 @@ public class QueueWorker implements Runnable, Reloadable {
     public void run() {
         if (!running.compareAndSet(false, true)) return;
         try {
-            if (plugin.getMainServer() == null || plugin.getQueueServer() == null) return;
+            RegisteredServer queueServer = plugin.getQueueServer();
+            if (plugin.getMainServer() == null || queueServer == null) return;
             plugin.refreshMainServerStatus();
-            if (plugin.isMainServerOnline()) offlineMessageSent.clear();
-            processQueue(prioQueue);
-            processQueue(normalQueue);
-            resendPlayersInQueueServer();
+            boolean online = plugin.isMainServerOnline();
+            if (online) offlineMessageSent.clear();
+            // Admit as many players as there are free slots, minus transfers still in flight,
+            // capped per tick so the main server is not flooded with joins at once.
+            int budget = online
+                    ? Math.min(Math.max(1, plugin.getTransfersPerSecond()), plugin.getFreeSlots() - pendingTransfers.size())
+                    : 0;
+            String queueName = queueServer.getServerInfo().getName();
+            String mainName = plugin.getMainServer().getServerInfo().getName();
+            budget = processQueue(prioQueue, budget, queueName, mainName);
+            budget = processQueue(normalQueue, budget, queueName, mainName);
+            resendPlayersInQueueServer(queueServer, budget);
         } catch (Throwable t) {
             plugin.getLogger().atWarn().setCause(t).log("Queue worker encountered an unexpected error, continuing next tick");
         } finally {
@@ -65,12 +84,17 @@ public class QueueWorker implements Runnable, Reloadable {
 
     public void updateTablist(Player player) {
         UUID uuid = player.getUniqueId();
+        if (prioQueue.isInQueue(uuid)) {
+            updateTablist(player, prioQueue.getQueuePosition(uuid), true);
+        } else if (normalQueue.isInQueue(uuid)) {
+            updateTablist(player, normalQueue.getQueuePosition(uuid), false);
+        }
+    }
+
+    private void updateTablist(Player player, int position, boolean priority) {
+        if (position < 0) return;
         try {
-            if (prioQueue.isInQueue(uuid)) {
-                player.sendPlayerListHeaderAndFooter(parseHeader(prioQueue.getQueuePosition(uuid), prioQueue), prioFooter);
-            } else if (normalQueue.isInQueue(uuid)) {
-                player.sendPlayerListHeaderAndFooter(parseHeader(normalQueue.getQueuePosition(uuid), normalQueue), normalFooter);
-            }
+            player.sendPlayerListHeaderAndFooter(parseHeader(position, priority), priority ? prioFooter : normalFooter);
         } catch (Throwable t) {
             plugin.getLogger().atWarn().setCause(t).log("Failed to update tablist for {}", player.getUsername());
         }
@@ -80,15 +104,11 @@ public class QueueWorker implements Runnable, Reloadable {
         return pendingTransfers.contains(uuid);
     }
 
+    /** Puts a player kicked from the main server back in the queue. The caller redirects them. */
     public void requeuePlayer(Player player) {
+        cleanupPlayer(player.getUniqueId());
+        plugin.getServerFullSent().remove(player.getUniqueId());
         queuePlayer(player);
-        if (!isOnQueueServer(player)) {
-            plugin.getServer().getScheduler().buildTask(plugin, () -> {
-                if (player.isActive() && !isOnQueueServer(player)) {
-                    player.createConnectionRequest(plugin.getQueueServer()).connect();
-                }
-            }).schedule();
-        }
     }
 
     public void cleanupPlayer(UUID uuid) {
@@ -109,49 +129,53 @@ public class QueueWorker implements Runnable, Reloadable {
         }
     }
 
-    private void processQueue(PlayerQueue queue) {
-        boolean serverHasSlot = plugin.doesServerHaveSlot();
-        boolean advancedThisTick = false;
+    private int processQueue(PlayerQueue queue, int budget, String queueName, String mainName) {
+        boolean priority = queue == prioQueue;
+        int position = 0;
         for (UUID uuid : queue.getUUIDsInQueue()) {
-            try {
-                Player player = plugin.getServer().getPlayer(uuid).orElse(null);
-                if (player == null || !player.isActive()) {
-                    queue.removeFromQueue(uuid);
-                    cleanupPlayer(uuid);
-                    continue;
-                }
-                if (!isOnQueueServer(player)) {
-                    queue.removeFromQueue(uuid);
-                    cleanupPlayer(uuid);
-                    continue;
-                }
-                int queuePos = queue.getQueuePosition(uuid);
-                notifyWaiting(player);
-                updateTablist(player);
-                if (isOnJoinGrace(uuid)) continue;
-                if (queuePos != 1 || !plugin.isMainServerOnline() || !serverHasSlot || pendingTransfers.contains(uuid) || isOnRetryCooldown(uuid)) continue;
-                if (advancedThisTick) continue;
-                advancedThisTick = true;
-                serverHasSlot = advanceToMainServer(player, queue, serverHasSlot);
-            } catch (Throwable t) {
+            Player player = plugin.getServer().getPlayer(uuid).orElse(null);
+            if (player == null || !player.isActive()) {
                 queue.removeFromQueue(uuid);
                 cleanupPlayer(uuid);
+                continue;
+            }
+            Optional<ServerConnection> current = player.getCurrentServer();
+            if (current.isEmpty()) {
+                // Still connecting to the queue server: keep their place instead of dropping them.
+                position++;
+                continue;
+            }
+            String currentName = current.get().getServerInfo().getName();
+            if (!currentName.equals(queueName)) {
+                if (currentName.equals(mainName)) {
+                    // A transfer is finishing, or a kick from main is being redirected to the queue.
+                    position++;
+                    continue;
+                }
+                queue.removeFromQueue(uuid);
+                cleanupPlayer(uuid);
+                continue;
+            }
+            position++;
+            try {
+                notifyWaiting(player);
+                updateTablist(player, position, priority);
+                boolean onGrace = isOnJoinGrace(uuid);
+                if (budget <= 0 || onGrace || !plugin.isMainServerOnline()) continue;
+                if (pendingTransfers.contains(uuid) || isOnRetryCooldown(uuid)) continue;
+                // Players behind someone on retry cooldown can move up, so one player who
+                // cannot join (banned, whitelist, wrong version) no longer blocks the queue.
+                if (advanceToMainServer(player, queue)) budget--;
+            } catch (Throwable t) {
+                plugin.getLogger().atWarn().setCause(t).log("Failed to process {} in the queue, keeping their position", player.getUsername());
             }
         }
-        queue.rebuild();
-    }
-
-    private boolean isOnQueueServer(Player player) {
-        RegisteredServer queueServer = plugin.getQueueServer();
-        if (queueServer == null) return false;
-        return player.getCurrentServer()
-                .map(con -> con.getServerInfo().getName().equals(queueServer.getServerInfo().getName()))
-                .orElse(false);
+        return budget;
     }
 
     private boolean isOnJoinGrace(UUID uuid) {
-        joinQueue.computeIfAbsent(uuid, u -> System.currentTimeMillis());
-        return System.currentTimeMillis() - joinQueue.get(uuid) < queueGraceMs;
+        long now = System.currentTimeMillis();
+        return now - joinQueue.computeIfAbsent(uuid, u -> now) < queueGraceMs;
     }
 
     private boolean isOnRetryCooldown(UUID uuid) {
@@ -159,81 +183,100 @@ public class QueueWorker implements Runnable, Reloadable {
         return last != null && System.currentTimeMillis() - last < RETRY_DELAY_MS;
     }
 
-    private void resendPlayersInQueueServer() {
-        boolean serverHasSlot = plugin.doesServerHaveSlot();
-        boolean advancedThisTick = false;
-        for (Player player : plugin.getQueueServer().getPlayersConnected()) {
+    private void resendPlayersInQueueServer(RegisteredServer queueServer, int budget) {
+        for (Player player : queueServer.getPlayersConnected()) {
+            UUID uuid = player.getUniqueId();
             try {
                 if (player.hasPermission("lvq.bypass")) {
                     if (!plugin.isMainServerOnline()) {
                         notifyWaiting(player);
-                    } else if (!pendingTransfers.contains(player.getUniqueId()) && !isOnRetryCooldown(player.getUniqueId())) {
-                        serverHasSlot = advanceToMainServer(player, null, serverHasSlot);
+                    } else if (!pendingTransfers.contains(uuid) && !isOnRetryCooldown(uuid)) {
+                        advanceToMainServer(player, null);
                     }
                     continue;
                 }
-                UUID uuid = player.getUniqueId();
                 if (pendingTransfers.contains(uuid)) continue;
                 if (prioQueue.isInQueue(uuid) || normalQueue.isInQueue(uuid)) continue;
-                if (player.getCurrentServer().map(con -> con.getServerInfo().getName().equals(plugin.getMainServer().getServerInfo().getName())).orElse(false)) continue;
-                if (plugin.isAlwaysQueue() || !serverHasSlot) {
+                if (plugin.isAlwaysQueue() || !plugin.doesServerHaveSlot()) {
                     queuePlayer(player);
                     continue;
                 }
-                if (isOnRetryCooldown(uuid)) continue;
-                if (isOnJoinGrace(uuid)) continue;
-                if (advancedThisTick) continue;
-                advancedThisTick = true;
-                serverHasSlot = advanceToMainServer(player, null, serverHasSlot);
+                boolean onGrace = isOnJoinGrace(uuid);
+                if (budget <= 0 || onGrace || isOnRetryCooldown(uuid)) continue;
+                if (advanceToMainServer(player, null)) budget--;
             } catch (Throwable t) {
-                cleanupPlayer(player.getUniqueId());
+                plugin.getLogger().atWarn().setCause(t).log("Failed to process {} on the queue server", player.getUsername());
+                cleanupPlayer(uuid);
             }
         }
     }
 
-    private boolean advanceToMainServer(Player player, PlayerQueue queue, boolean serverHasSlot) {
+    /**
+     * Starts a transfer without blocking the worker thread. Returns true when an attempt was started.
+     */
+    private boolean advanceToMainServer(Player player, PlayerQueue queue) {
         UUID uuid = player.getUniqueId();
         if (!player.isActive()) {
             if (queue != null) queue.removeFromQueue(uuid);
             cleanupPlayer(uuid);
-            return serverHasSlot;
+            return false;
         }
         if (!plugin.isMainServerOnline()) return false;
+        if (!pendingTransfers.add(uuid)) return false;
         lastAttempt.put(uuid, System.currentTimeMillis());
         sendMessage(player, queueEndMessage);
-        pendingTransfers.add(uuid);
-        ConnectionRequestBuilder.Result result;
+        CompletableFuture<ConnectionRequestBuilder.Result> future;
         try {
-            result = player.createConnectionRequest(plugin.getMainServer()).connect().join();
+            future = player.createConnectionRequest(plugin.getMainServer()).connect();
+            if (future == null) future = CompletableFuture.failedFuture(new IllegalStateException("No connection result"));
         } catch (Throwable t) {
-            plugin.getLogger().atWarn().setCause(t).log("Failed to connect {} to the main server, keeping them in the queue", player.getUsername());
-            result = null;
-        } finally {
-            pendingTransfers.remove(uuid);
+            future = CompletableFuture.failedFuture(t);
         }
-        plugin.refreshMainServerStatus();
-        if (result == null) {
+        future.whenComplete((result, error) -> {
+            pendingTransfers.remove(uuid);
+            try {
+                onTransferComplete(player, queue, result, error);
+            } catch (Throwable t) {
+                plugin.getLogger().atWarn().setCause(t).log("Failed to handle the transfer result for {}", player.getUsername());
+            }
+        });
+        return true;
+    }
+
+    private void onTransferComplete(Player player, PlayerQueue queue, ConnectionRequestBuilder.Result result, Throwable error) {
+        UUID uuid = player.getUniqueId();
+        if (error != null || result == null) {
+            plugin.getLogger().atWarn().setCause(error).log("Failed to connect {} to the main server, keeping them in the queue", player.getUsername());
+            plugin.refreshMainServerStatusAsync();
             handleFailedTransfer(player, queue);
-            return plugin.doesServerHaveSlot();
+            return;
         }
         switch (result.getStatus()) {
-            case SUCCESS:
-            case ALREADY_CONNECTED:
+            case SUCCESS, ALREADY_CONNECTED -> {
                 cleanupPlayer(uuid);
-                if (queue != null) queue.removeFromQueue(uuid);
-                break;
-            case CONNECTION_IN_PROGRESS:
-            case CONNECTION_CANCELLED:
+                plugin.getServerFullSent().remove(uuid);
+                if (queue != null) {
+                    queue.removeFromQueue(uuid);
+                    recordTransfer();
+                }
+            }
+            case CONNECTION_IN_PROGRESS ->
+                    // Another connection for this player is already running; try again after the cooldown.
+                    plugin.getLogger().atInfo().log("{} already has a connection in progress, will retry shortly", player.getUsername());
+            case CONNECTION_CANCELLED -> {
                 plugin.getLogger().atInfo().log("{} transfer was cancelled, will retry shortly", player.getUsername());
                 handleFailedTransfer(player, queue);
-                break;
-            case SERVER_DISCONNECTED:
-            default:
-                plugin.getLogger().atWarn().log("Connection to the main server failed with status {}, keeping {} in the queue", result.getStatus(), player.getUsername());
+            }
+            default -> {
+                String reason = result.getReasonComponent()
+                        .map(component -> PlainTextComponentSerializer.plainText().serialize(component))
+                        .orElse("no reason given");
+                plugin.getLogger().atWarn().log("Connection to the main server failed with status {} ({}), keeping {} in the queue",
+                        result.getStatus(), reason, player.getUsername());
+                plugin.refreshMainServerStatusAsync();
                 handleFailedTransfer(player, queue);
-                break;
+            }
         }
-        return plugin.doesServerHaveSlot();
     }
 
     private void handleFailedTransfer(Player player, PlayerQueue queue) {
@@ -248,17 +291,16 @@ public class QueueWorker implements Runnable, Reloadable {
         retryCount.remove(uuid);
         if (player.hasPermission("lvq.bypass")) return;
         if (!plugin.doesServerHaveSlot()) {
-            plugin.getLogger().atInfo().log("{} could not be moved, main server unreachable, keeping {} at the front", player.getUsername(), player.getUsername());
+            plugin.getLogger().atInfo().log("{} could not be moved, main server unreachable or full, keeping their place", player.getUsername());
             return;
         }
         joinQueue.remove(uuid);
         if (queue != null) {
-            queue.removeFromQueue(uuid);
-            queue.addToQueue(uuid);
+            queue.moveToBack(uuid);
         } else {
             queuePlayer(player);
         }
-        plugin.getLogger().atWarn().log("Giving up after {} attempts, requeued {}", MAX_RETRIES, player.getUsername());
+        plugin.getLogger().atWarn().log("Giving up after {} attempts, moved {} to the back of the queue", MAX_RETRIES, player.getUsername());
     }
 
     private void queuePlayer(Player player) {
@@ -271,30 +313,60 @@ public class QueueWorker implements Runnable, Reloadable {
         plugin.showPositionMessage(player);
     }
 
+    private void recordTransfer() {
+        long now = System.currentTimeMillis();
+        synchronized (recentTransfers) {
+            recentTransfers.addLast(now);
+            pruneTransfers(now);
+        }
+    }
+
+    private void pruneTransfers(long now) {
+        while (!recentTransfers.isEmpty() && now - recentTransfers.peekFirst() > WAIT_WINDOW_MS) {
+            recentTransfers.pollFirst();
+        }
+    }
+
+    /** Estimated wait based on how fast players actually left the queue over the last 15 minutes. */
+    long estimateWaitMs(int playersAhead) {
+        long now = System.currentTimeMillis();
+        synchronized (recentTransfers) {
+            pruneTransfers(now);
+            if (recentTransfers.size() < 2) return playersAhead * DEFAULT_MS_PER_POSITION;
+            long span = Math.max(MIN_WAIT_SPAN_MS, now - recentTransfers.peekFirst());
+            return playersAhead * (span / recentTransfers.size());
+        }
+    }
+
     @Override
     public void reloadConfig() {
         try {
             queueGraceMs = plugin.getConfig().node("queue-grace-ms").getLong(5000L);
             queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
             serverFullMessage = plugin.getConfig().node("messages", "server-full").getString();
-            tabHeader = plugin.getConfig().node("tablist", "header").getList(String.class);
-            offlineTabHeader = plugin.getConfig().node("tablist", "server-down-header")
-                    .getList(String.class, List.of("", "&98builders&78tools", "", plugin.getServerDownMessage(), "&7Your queue position is saved: &l%position%", ""));
-            prioFooter = parseFooter(plugin.getConfig().node("tablist", "priority-queue-footer").getList(String.class));
-            normalFooter = parseFooter(plugin.getConfig().node("tablist", "normal-queue-footer").getList(String.class));
+            tabHeader = String.join("\n", plugin.getConfig().node("tablist", "header").getList(String.class, List.of()));
+            offlineTabHeader = String.join("\n", plugin.getConfig().node("tablist", "server-down-header")
+                    .getList(String.class, List.of("", "&98builders&78tools", "", plugin.getServerDownMessage(), "&7Your queue position is saved: &l%position%", "")));
+            prioFooter = parseFooter(plugin.getConfig().node("tablist", "priority-queue-footer").getList(String.class, List.of()));
+            normalFooter = parseFooter(plugin.getConfig().node("tablist", "normal-queue-footer").getList(String.class, List.of()));
         } catch (Throwable t) {
             plugin.getLogger().atError().setCause(t).log("Failed to load config. Please check stacktrace for more info");
         }
     }
 
-    private TextComponent parseHeader(int posInQueue, PlayerQueue queue) {
-        String raw = String.join("\n", plugin.isMainServerOnline() ? tabHeader : offlineTabHeader);
-        raw = raw.replace("%position%", String.valueOf(posInQueue));
-        raw = raw.replace("%wait%", Utils.getFormattedInterval(posInQueue * 5L * 60L * 1000L));
+    private TextComponent parseHeader(int posInQueue, boolean priority) {
+        String raw = plugin.isMainServerOnline() ? tabHeader : offlineTabHeader;
+        if (raw.contains("%position%")) raw = raw.replace("%position%", String.valueOf(posInQueue));
+        if (raw.contains("%wait%")) {
+            // Regular players also wait for everyone in the priority queue.
+            int ahead = priority ? posInQueue : prioQueue.queueLength() + posInQueue;
+            raw = raw.replace("%wait%", Utils.getFormattedInterval(estimateWaitMs(ahead)));
+        }
         return translateChars(raw);
     }
+
     private TextComponent parseFooter(List<String> input) {
-        String raw = String.join("\n", input);
-        return translateChars(raw);
+        if (input == null || input.isEmpty()) return Component.empty();
+        return translateChars(String.join("\n", input));
     }
 }
