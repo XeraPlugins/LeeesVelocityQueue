@@ -20,17 +20,17 @@ public class MessageWorker implements Runnable, Reloadable {
     private static final Duration TITLE_STAY = Duration.ofMillis(5000L);
     private static final Duration TITLE_FADE_OUT = Duration.ZERO;
     private static final Title.Times TITLE_TIMES = Title.Times.times(TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
+    static final String DEFAULT_SERVER_DOWN = "&c8b8t is offline, the queue will resume once it's back online";
     private final Main plugin;
     private final PlayerQueue prioQueue;
     private final PlayerQueue normalQueue;
     private String queuePositionMessage;
+    private String serverDownMessage;
     private boolean queuePositionChatEnabled;
     private String queuePositionHotbar;
     private boolean queuePositionHotbarEnabled;
     private String queuePositionTitle;
     private boolean queuePositionTitleEnabled;
-    private String serverDownTitle;
-    private boolean serverDownTitleEnabled;
     private String queueEndMessage;
     private boolean queueEndTitleEnabled;
     private boolean queueEndHotbarEnabled;
@@ -42,22 +42,29 @@ public class MessageWorker implements Runnable, Reloadable {
         reloadConfig();
     }
 
-    /** Periodic chat position message. */
+    /**
+     * Periodic chat message: the queue position, followed by the server-down message while the
+     * main server is unreachable. The server-down message is chat only.
+     */
     @Override
     public void run() {
-        if (!queuePositionChatEnabled || isBlank(queuePositionMessage)) return;
-        String message = plugin.isMainServerOnline() ? queuePositionMessage : plugin.getServerDownMessage();
-        sendChat(prioQueue, message);
-        sendChat(normalQueue, message);
+        String position = queuePositionChatEnabled && !isBlank(queuePositionMessage) ? queuePositionMessage : null;
+        String down = !plugin.isMainServerOnline() && !isBlank(serverDownMessage) ? serverDownMessage : null;
+        if (position == null && down == null) return;
+        sendChat(prioQueue, position, down);
+        sendChat(normalQueue, position, down);
     }
 
-    private void sendChat(PlayerQueue queue, String message) {
+    private void sendChat(PlayerQueue queue, String positionMessage, String downMessage) {
         List<UUID> uuids = queue.getUUIDsInQueue();
         for (int i = 0; i < uuids.size(); i++) {
             UUID uuid = uuids.get(i);
             if (!plugin.getServerFullSent().contains(uuid)) continue;
             int position = i + 1;
-            plugin.getServer().getPlayer(uuid).ifPresent(p -> sendMessage(p, message, position));
+            plugin.getServer().getPlayer(uuid).ifPresent(p -> {
+                if (positionMessage != null) sendMessage(p, positionMessage, position);
+                if (downMessage != null) sendMessage(p, downMessage, position);
+            });
         }
     }
 
@@ -69,14 +76,11 @@ public class MessageWorker implements Runnable, Reloadable {
 
     private void showPosition(Player player, int position) {
         if (position < 0) return;
-        boolean offline = !plugin.isMainServerOnline();
         if (queuePositionHotbarEnabled && !isBlank(queuePositionHotbar)) {
-            player.sendActionBar(translateChars(format(offline ? plugin.getServerDownMessage() : queuePositionHotbar, position)));
+            player.sendActionBar(translateChars(format(queuePositionHotbar, position)));
         }
-        String titleMessage = offline ? serverDownTitle : queuePositionTitle;
-        boolean titleEnabled = offline ? serverDownTitleEnabled : queuePositionTitleEnabled;
-        if (titleEnabled && !isBlank(titleMessage)) {
-            player.showTitle(Title.title(translateChars(format(titleMessage, position)), Component.empty(), TITLE_TIMES));
+        if (queuePositionTitleEnabled && !isBlank(queuePositionTitle)) {
+            player.showTitle(Title.title(translateChars(format(queuePositionTitle, position)), Component.empty(), TITLE_TIMES));
         }
     }
 
@@ -92,10 +96,8 @@ public class MessageWorker implements Runnable, Reloadable {
 
     /** Refreshes the hotbar and title for every queued player. Runs once a second. */
     public void refreshAll() {
-        boolean offline = !plugin.isMainServerOnline();
         boolean hotbar = queuePositionHotbarEnabled && !isBlank(queuePositionHotbar);
-        boolean title = offline ? serverDownTitleEnabled && !isBlank(serverDownTitle)
-                : queuePositionTitleEnabled && !isBlank(queuePositionTitle);
+        boolean title = queuePositionTitleEnabled && !isBlank(queuePositionTitle);
         if (!hotbar && !title) return;
         refresh(prioQueue);
         refresh(normalQueue);
@@ -121,12 +123,11 @@ public class MessageWorker implements Runnable, Reloadable {
     public void reloadConfig() {
         queuePositionMessage = plugin.getConfig().node("messages", "queue-position").getString();
         queuePositionChatEnabled = plugin.getConfig().node("messages", "queue-position-chat-enabled").getBoolean(true);
+        serverDownMessage = plugin.getConfig().node("messages", "server-down").getString(DEFAULT_SERVER_DOWN);
         queuePositionHotbar = plugin.getConfig().node("messages", "queue-position-hotbar").getString("");
         queuePositionHotbarEnabled = plugin.getConfig().node("messages", "queue-position-hotbar-enabled").getBoolean(true);
         queuePositionTitle = plugin.getConfig().node("messages", "queue-position-title").getString("");
         queuePositionTitleEnabled = plugin.getConfig().node("messages", "queue-position-title-enabled").getBoolean(false);
-        serverDownTitle = plugin.getConfig().node("messages", "server-down-title").getString("&c8b8t is down.");
-        serverDownTitleEnabled = plugin.getConfig().node("messages", "server-down-title-enabled").getBoolean(true);
         queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
         queueEndTitleEnabled = plugin.getConfig().node("messages", "queue-end-title-enabled").getBoolean(true);
         queueEndHotbarEnabled = plugin.getConfig().node("messages", "queue-end-hotbar-enabled").getBoolean(true);

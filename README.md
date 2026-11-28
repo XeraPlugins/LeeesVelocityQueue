@@ -12,7 +12,7 @@ Designed for large servers with high traffic, **LeeesVelocityQueue** ensures ord
 - 🧑‍💼 Admin bypass and management support  
 - 🔧 Simple configuration and easy setup  
 - 💨 Fast, efficient, and tailored for 2b2t-style servers
-- ⏸️ Automatically pause transfers while the main server is down and resume when it recovers
+- ⏸️ Holds the queue while the main server is down and resumes automatically when it is back
 
 ---
 
@@ -52,37 +52,12 @@ The final JAR will be located in the `target/` directory.
 A sample configuration file will be generated on first run.  
 You can customize queue messages, priority levels, and more.
 
-The main server is checked every second (with a three-second ping timeout). While
-it is unreachable, players wait on the queue server and keep their normal or
-priority queue positions. Transfers, including bypass transfers, wait until it
-responds again. A full but reachable server still uses the normal full-server
-message. Bypass players resume without waiting for a free slot once it is online.
-
-While the main server has free slots, up to `transfers-per-second` players (default `3`)
-are moved from the queue each second, priority players first. A player who cannot join
-(for example because they are banned or whitelisted out) waits out a short retry delay
-while the players behind them keep moving, and after five failed attempts goes to the
-back of the queue. The `%wait%` tab list placeholder is estimated from how quickly
-players actually left the queue over the last 15 minutes. `custom-query.enable` turns
-the server-list hover text on or off.
-
-If the main server shuts down or crashes, players on it are added to the queue (keeping
-priority status) and sent to the queue server instead of being disconnected
-(`requeue-on-main-kick`). If it stops responding but players are still attached to it, they
-are moved after `main-down-move-delay-seconds` (default `10`) when `queue-on-main-down` is
-on. Bypass players are moved too but not queued, and go back as soon as it is online.
-
-When a player is moved to the main server, the `messages.queue-end` message ("Connecting
-to 8b8t...") is sent in chat and, by default, also shown as a title and above the hotbar.
-Turn those off with `messages.queue-end-title-enabled` and `messages.queue-end-hotbar-enabled`.
-
-Customize `messages.server-down` and `tablist.server-down-header` for the outage
-message. During an outage, enabled queue chat and hotbar messages also show the
-server-down message. The separate on-screen title uses `messages.server-down-title`
-(default: `&c8b8t is down.`) and `messages.server-down-title-enabled` (default: `true`).
-This title works even when normal queue titles are disabled. Existing configuration
-files use built-in defaults for these new settings; add the settings to customize
-them and run `/lvq reload`.
+The main server is checked every second (with a three-second ping timeout). While it is
+unreachable, players keep their normal or priority queue positions and nobody is sent over
+until it responds again. The tab list, title and hotbar keep showing the normal queue
+information, and each periodic chat position message is followed by
+`messages.server-down` ("8b8t is offline, the queue will resume once it's back online").
+Set it to `""` to turn it off.
 
 ---
 

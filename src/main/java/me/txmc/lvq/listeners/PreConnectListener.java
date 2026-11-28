@@ -31,19 +31,12 @@ public class PreConnectListener {
         RegisteredServer mainServer = plugin.getMainServer();
         RegisteredServer queueServer = plugin.getQueueServer();
         if (!isConfigured(mainServer, queueServer)) return;
-        String mainName = mainServer.getServerInfo().getName();
-        if (player.hasPermission("lvq.bypass")) {
-            if (server.getServerInfo().getName().equals(mainName) && !plugin.isMainServerOnline()) {
-                event.setResult(ServerPreConnectEvent.ServerResult.allowed(queueServer));
-            }
-            return;
-        }
+        if (player.hasPermission("lvq.bypass")) return;
         boolean inQueue = prioQueue.isInQueue(player.getUniqueId()) || normalQueue.isInQueue(player.getUniqueId());
         String targetName = server.getServerInfo().getName();
         String queueName = queueServer.getServerInfo().getName();
         if (inQueue) {
             boolean advancingToMain = targetName.equals(mainServer.getServerInfo().getName())
-                    && plugin.isMainServerOnline()
                     && plugin.getQueueWorker().isPendingTransfer(player.getUniqueId());
             if (!targetName.equals(queueName) && !advancingToMain) {
                 event.setResult(ServerPreConnectEvent.ServerResult.denied());
