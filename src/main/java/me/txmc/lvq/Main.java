@@ -163,11 +163,6 @@ public class Main implements Reloadable {
         if (messageWorker != null) messageWorker.showConnecting(player);
     }
 
-    public String getServerDownMessage() {
-        return getConfig().node("messages", "server-down")
-                .getString("&c8b8t is down. The queue is paused until the server comes back online.");
-    }
-
     public boolean doesServerHaveSlot() {
         return mainServerOnline && mainServerHasSlot;
     }
@@ -219,7 +214,7 @@ public class Main implements Reloadable {
         mainServerHasSlot = online && ping.getPlayers().isPresent() && count < maxSlots;
         mainServerOnline = online;
         if (wasOnline && !online) {
-            getLogger().atWarn().log("The main server is offline; queue transfers are paused");
+            getLogger().atWarn().log("The main server is offline; queue transfers will resume when it is back online");
         } else if (!wasOnline && online) {
             getLogger().atInfo().log("The main server is online; queue transfers will resume when a slot is available");
         }

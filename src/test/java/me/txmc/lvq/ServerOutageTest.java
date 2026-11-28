@@ -39,6 +39,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class ServerOutageTest {
+    private static final String SERVER_DOWN = "&c8b8t is offline, the queue will resume once it's back online";
     private Main plugin;
     private RegisteredServer mainServer;
     private RegisteredServer queueServer;
@@ -69,7 +70,6 @@ class ServerOutageTest {
         when(plugin.getPrioQueue()).thenReturn(priorityQueue);
         when(plugin.getServerFullSent()).thenReturn(java.util.concurrent.ConcurrentHashMap.newKeySet());
         when(plugin.getLogger()).thenReturn(mock(Logger.class, RETURNS_DEEP_STUBS));
-        when(plugin.getServerDownMessage()).thenCallRealMethod();
         when(plugin.isMainServerOnline()).thenCallRealMethod();
         when(plugin.doesServerHaveSlot()).thenCallRealMethod();
         doCallRealMethod().when(plugin).refreshMainServerStatus();
@@ -131,7 +131,7 @@ class ServerOutageTest {
     }
 
     @Test
-    void outagePreservesBothQueuesAndSendsOneImmediateNotification() throws Exception {
+    void outagePreservesBothQueuesAndKeepsTheNormalTablist() throws Exception {
         Player first = player(false, false);
         Player second = player(false, false);
         Player priority = player(true, false);
@@ -144,9 +144,10 @@ class ServerOutageTest {
         assertEquals(List.of(priority.getUniqueId()), priorityQueue.getUUIDsInQueue());
         for (Player player : List.of(first, second, priority)) {
             verify(player, never()).createConnectionRequest(mainServer);
-            verify(player, times(1)).sendMessage(translateChars(plugin.getServerDownMessage()));
+            verify(player, never()).sendMessage(translateChars(SERVER_DOWN));
+            verify(player, never()).showTitle(any());
         }
-        verify(first, times(2)).sendPlayerListHeaderAndFooter(containsOfflineHeader(1), any());
+        verify(first, times(2)).sendPlayerListHeaderAndFooter(normalHeader(1), any());
     }
 
     @Test
@@ -170,7 +171,7 @@ class ServerOutageTest {
         online(400);
         worker.run();
         verify(player).sendMessage(translateChars(config.node("messages", "server-full").getString()));
-        verify(player, never()).sendMessage(translateChars(plugin.getServerDownMessage()));
+        verify(player, never()).sendMessage(translateChars(SERVER_DOWN));
         verify(player, never()).createConnectionRequest(mainServer);
         assertTrue(normalQueue.isInQueue(player.getUniqueId()));
     }
@@ -202,22 +203,18 @@ class ServerOutageTest {
         Player bypass = player(false, true);
         worker.run();
         verify(bypass, never()).createConnectionRequest(mainServer);
-        verify(bypass).sendMessage(translateChars(plugin.getServerDownMessage()));
         online(400);
         worker.run();
         verify(bypass).createConnectionRequest(mainServer);
     }
 
     @Test
-    void preConnectRedirectsBothRegularAndBypassPlayersWhileOffline() {
-        PreConnectListener listener = new PreConnectListener(plugin);
-        for (boolean bypass : List.of(false, true)) {
-            Player player = player(false, bypass);
-            when(player.getCurrentServer()).thenReturn(Optional.empty());
-            ServerPreConnectEvent event = new ServerPreConnectEvent(player, mainServer);
-            listener.onPreConnect(event);
-            assertEquals(Optional.of(queueServer), event.getResult().getServer());
-        }
+    void preConnectQueuesRegularPlayersWhileOffline() {
+        Player player = player(false, false);
+        when(player.getCurrentServer()).thenReturn(Optional.empty());
+        ServerPreConnectEvent event = new ServerPreConnectEvent(player, mainServer);
+        new PreConnectListener(plugin).onPreConnect(event);
+        assertEquals(Optional.of(queueServer), event.getResult().getServer());
     }
 
     @Test
@@ -230,29 +227,57 @@ class ServerOutageTest {
     }
 
     @Test
-    void periodicChatReplacesQueuePositionWithOutageMessageAndRestoresIt() {
+    void periodicChatAddsTheOfflineMessageWhileMainIsDown() {
         Player player = player(false, false);
         normalQueue.addToQueue(player.getUniqueId());
         plugin.getServerFullSent().add(player.getUniqueId());
         MessageWorker messages = new MessageWorker(plugin);
+        Component position = translateChars(String.format(config.node("messages", "queue-position").getString(), 1));
         messages.run();
-        verify(player).sendMessage(translateChars(plugin.getServerDownMessage()));
+        verify(player).sendMessage(position);
+        verify(player).sendMessage(translateChars(SERVER_DOWN));
         online(400);
         plugin.refreshMainServerStatus();
+        clearInvocations(player);
         messages.run();
-        verify(player).sendMessage(translateChars(String.format(config.node("messages", "queue-position").getString(), 1)));
+        verify(player).sendMessage(position);
+        verify(player, never()).sendMessage(translateChars(SERVER_DOWN));
     }
 
     @Test
-    void oldConfigurationsReceiveOutageDefaults() throws Exception {
-        config.node("messages", "server-down").raw(null);
-        config.node("tablist", "server-down-header").raw(null);
-        worker.reloadConfig();
+    void offlineMessageIsSentEvenWhenPositionChatIsOffAndCanBeDisabled() throws Exception {
         Player player = player(false, false);
         normalQueue.addToQueue(player.getUniqueId());
-        worker.run();
-        verify(player).sendMessage(translateChars("&c8b8t is down. The queue is paused until the server comes back online."));
-        verify(player).sendPlayerListHeaderAndFooter(any(), any());
+        plugin.getServerFullSent().add(player.getUniqueId());
+        config.node("messages", "queue-position-chat-enabled").set(false);
+        new MessageWorker(plugin).run();
+        verify(player).sendMessage(translateChars(SERVER_DOWN));
+        config.node("messages", "server-down").set("");
+        clearInvocations(player);
+        new MessageWorker(plugin).run();
+        verify(player, never()).sendMessage(any(Component.class));
+    }
+
+    @Test
+    void oldConfigurationsReceiveTheOfflineMessageDefault() throws Exception {
+        config.node("messages", "server-down").raw(null);
+        Player player = player(false, false);
+        normalQueue.addToQueue(player.getUniqueId());
+        plugin.getServerFullSent().add(player.getUniqueId());
+        new MessageWorker(plugin).run();
+        verify(player).sendMessage(translateChars("&c8b8t is offline, the queue will resume once it's back online"));
+    }
+
+    @Test
+    void outageDoesNotChangeTitleOrHotbar() throws Exception {
+        config.node("messages", "queue-position-title-enabled").set(true);
+        config.node("messages", "queue-position-hotbar-enabled").set(true);
+        Player player = player(false, false);
+        normalQueue.addToQueue(player.getUniqueId());
+        new MessageWorker(plugin).refreshAll();
+        Component position = translateChars(String.format(config.node("messages", "queue-position-title").getString(), 1));
+        verify(player).showTitle(argThat(title -> title.title().equals(position)));
+        verify(player).sendActionBar(translateChars(String.format(config.node("messages", "queue-position-hotbar").getString(), 1)));
     }
 
 
@@ -442,9 +467,10 @@ class ServerOutageTest {
         clearInvocations(player);
     }
 
-    private Component containsOfflineHeader(int position) throws Exception {
-        String header = String.join("\n", config.node("tablist", "server-down-header").getList(String.class, List.of()));
-        return eq(translateChars(header.replace("%position%", String.valueOf(position))));
+    private Component normalHeader(int position) throws Exception {
+        // The normal queue header (with the position filled in) is shown even while main is down.
+        return argThat(component -> component != null && net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+                .plainText().serialize(component).contains("Position in queue: " + position));
     }
 
     private void offline() {

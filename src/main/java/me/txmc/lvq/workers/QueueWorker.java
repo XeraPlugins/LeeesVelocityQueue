@@ -33,7 +33,6 @@ public class QueueWorker implements Runnable, Reloadable {
     private static final long MIN_WAIT_SPAN_MS = 5L * 60L * 1000L;
     private final Main plugin;
     private final AtomicBoolean running = new AtomicBoolean();
-    private final Set<UUID> offlineMessageSent = ConcurrentHashMap.newKeySet();
     private final PlayerQueue normalQueue;
     private final PlayerQueue prioQueue;
     private final Set<UUID> pendingTransfers = ConcurrentHashMap.newKeySet();
@@ -49,7 +48,6 @@ public class QueueWorker implements Runnable, Reloadable {
     private String queueEndMessage;
     private String serverFullMessage;
     private String tabHeader;
-    private String offlineTabHeader;
     private TextComponent prioFooter;
     private TextComponent normalFooter;
 
@@ -69,7 +67,6 @@ public class QueueWorker implements Runnable, Reloadable {
             plugin.refreshMainServerStatus();
             boolean online = plugin.isMainServerOnline();
             if (online) {
-                offlineMessageSent.clear();
                 offlineSince = 0L;
             } else {
                 long now = System.currentTimeMillis();
@@ -162,17 +159,10 @@ public class QueueWorker implements Runnable, Reloadable {
         lastAttempt.remove(uuid);
         retryCount.remove(uuid);
         joinQueue.remove(uuid);
-        offlineMessageSent.remove(uuid);
     }
 
     public void notifyWaiting(Player player) {
-        UUID uuid = player.getUniqueId();
-        if (!plugin.isMainServerOnline()) {
-            if (offlineMessageSent.add(uuid)) sendMessage(player, plugin.getServerDownMessage());
-            plugin.getServerFullSent().add(uuid);
-        } else if (plugin.getServerFullSent().add(uuid)) {
-            sendMessage(player, serverFullMessage);
-        }
+        if (plugin.getServerFullSent().add(player.getUniqueId())) sendMessage(player, serverFullMessage);
     }
 
     private int processQueue(PlayerQueue queue, int budget, String queueName, String mainName) {
@@ -207,7 +197,7 @@ public class QueueWorker implements Runnable, Reloadable {
                 notifyWaiting(player);
                 updateTablist(player, position, priority);
                 boolean onGrace = isOnJoinGrace(uuid);
-                if (budget <= 0 || onGrace || !plugin.isMainServerOnline()) continue;
+                if (budget <= 0 || onGrace) continue;
                 if (pendingTransfers.contains(uuid) || isOnRetryCooldown(uuid)) continue;
                 // Players behind someone on retry cooldown can move up, so one player who
                 // cannot join (banned, whitelist, wrong version) no longer blocks the queue.
@@ -234,11 +224,7 @@ public class QueueWorker implements Runnable, Reloadable {
             UUID uuid = player.getUniqueId();
             try {
                 if (player.hasPermission("lvq.bypass")) {
-                    if (!plugin.isMainServerOnline()) {
-                        notifyWaiting(player);
-                    } else if (!pendingTransfers.contains(uuid) && !isOnRetryCooldown(uuid)) {
-                        advanceToMainServer(player, null);
-                    }
+                    if (!pendingTransfers.contains(uuid) && !isOnRetryCooldown(uuid)) advanceToMainServer(player, null);
                     continue;
                 }
                 if (pendingTransfers.contains(uuid)) continue;
@@ -267,6 +253,7 @@ public class QueueWorker implements Runnable, Reloadable {
             cleanupPlayer(uuid);
             return false;
         }
+        // An unreachable main server has no free slots; there is nothing to connect to.
         if (!plugin.isMainServerOnline()) return false;
         if (!pendingTransfers.add(uuid)) return false;
         lastAttempt.put(uuid, System.currentTimeMillis());
@@ -394,8 +381,6 @@ public class QueueWorker implements Runnable, Reloadable {
             queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
             serverFullMessage = plugin.getConfig().node("messages", "server-full").getString();
             tabHeader = String.join("\n", plugin.getConfig().node("tablist", "header").getList(String.class, List.of()));
-            offlineTabHeader = String.join("\n", plugin.getConfig().node("tablist", "server-down-header")
-                    .getList(String.class, List.of("", "&98builders&78tools", "", plugin.getServerDownMessage(), "&7Your queue position is saved: &l%position%", "")));
             prioFooter = parseFooter(plugin.getConfig().node("tablist", "priority-queue-footer").getList(String.class, List.of()));
             normalFooter = parseFooter(plugin.getConfig().node("tablist", "normal-queue-footer").getList(String.class, List.of()));
         } catch (Throwable t) {
@@ -404,7 +389,7 @@ public class QueueWorker implements Runnable, Reloadable {
     }
 
     private TextComponent parseHeader(int posInQueue, boolean priority) {
-        String raw = plugin.isMainServerOnline() ? tabHeader : offlineTabHeader;
+        String raw = tabHeader;
         if (raw.contains("%position%")) raw = raw.replace("%position%", String.valueOf(posInQueue));
         if (raw.contains("%wait%")) {
             // Regular players also wait for everyone in the priority queue.
