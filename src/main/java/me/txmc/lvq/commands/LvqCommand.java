@@ -37,6 +37,7 @@ public class LvqCommand implements SimpleCommand {
                 }
             }
             case "version" -> sendMessage(invocation.source(), versionString());
+            default -> sendMessage(invocation.source(), "&b[&r&aLVQ&b]&r&6 Usage: /lvq reload | version");
         }
     }
 

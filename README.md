@@ -58,6 +58,14 @@ priority queue positions. Transfers, including bypass transfers, wait until it
 responds again. A full but reachable server still uses the normal full-server
 message. Bypass players resume without waiting for a free slot once it is online.
 
+While the main server has free slots, up to `transfers-per-second` players (default `3`)
+are moved from the queue each second, priority players first. A player who cannot join
+(for example because they are banned or whitelisted out) waits out a short retry delay
+while the players behind them keep moving, and after five failed attempts goes to the
+back of the queue. The `%wait%` tab list placeholder is estimated from how quickly
+players actually left the queue over the last 15 minutes. `custom-query.enable` turns
+the server-list hover text on or off.
+
 Customize `messages.server-down` and `tablist.server-down-header` for the outage
 message. During an outage, enabled queue chat and hotbar messages also show the
 server-down message. The separate on-screen title uses `messages.server-down-title`

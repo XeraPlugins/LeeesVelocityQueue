@@ -5,6 +5,7 @@ main-server-slots: 400
 always-queue: true #When true, players will always be queued even when the main server is not full
 requeue-on-main-kick: true #When true, players kicked from the main server are re-added to the queue (covers main server going down)
 queue-grace-ms: 3000 #Delay in milliseconds before a player is sent from the queue server to the main server
+transfers-per-second: 3 #Most players moved from the queue to the main server each second while slots are free
 messages:
   queue-position: "&6Position in queue: &l%d" #Sent in chat every queue-position-chat-interval seconds, empty "" to disable the chat message
   queue-position-chat-enabled: true #Whether the chat position message is sent

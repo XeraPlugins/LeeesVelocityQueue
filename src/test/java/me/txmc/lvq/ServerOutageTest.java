@@ -70,8 +70,12 @@ class ServerOutageTest {
         when(plugin.isMainServerOnline()).thenCallRealMethod();
         when(plugin.doesServerHaveSlot()).thenCallRealMethod();
         doCallRealMethod().when(plugin).refreshMainServerStatus();
+        doCallRealMethod().when(plugin).refreshMainServerStatusAsync();
+        when(plugin.getFreeSlots()).thenCallRealMethod();
+        when(plugin.getTransfersPerSecond()).thenCallRealMethod();
         setField("mainServer", mainServer);
         setField("maxSlots", 400);
+        setField("transfersPerSecond", 3);
         when(mainServer.getServerInfo()).thenReturn(new ServerInfo("8b8t", new InetSocketAddress("localhost", 25566)));
         when(queueServer.getServerInfo()).thenReturn(new ServerInfo("queue", new InetSocketAddress("localhost", 25567)));
         when(queueServer.getPlayersConnected()).thenAnswer(invocation -> new ArrayList<>(waiting));
@@ -245,6 +249,85 @@ class ServerOutageTest {
         worker.run();
         verify(player).sendMessage(translateChars("&c8b8t is down. The queue is paused until the server comes back online."));
         verify(player).sendPlayerListHeaderAndFooter(any(), any());
+    }
+
+
+    @Test
+    void playerWhoCannotJoinDoesNotBlockThoseBehindThem() {
+        Player stuck = player(false, false);
+        Player next = player(false, false);
+        normalQueue.addToQueue(stuck.getUniqueId());
+        normalQueue.addToQueue(next.getUniqueId());
+        online(0);
+        rejectConnections(stuck);
+        worker.run();
+        verify(stuck).createConnectionRequest(mainServer);
+        verify(next).createConnectionRequest(mainServer);
+        assertTrue(normalQueue.isInQueue(stuck.getUniqueId()));
+        assertFalse(normalQueue.isInQueue(next.getUniqueId()));
+    }
+
+    @Test
+    void severalPlayersMoveEachTickUpToTheConfiguredLimit() {
+        List<Player> queued = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            Player player = player(false, false);
+            normalQueue.addToQueue(player.getUniqueId());
+            queued.add(player);
+        }
+        online(0);
+        worker.run();
+        assertEquals(List.of(queued.get(3).getUniqueId(), queued.get(4).getUniqueId()), normalQueue.getUUIDsInQueue());
+    }
+
+    @Test
+    void transfersNeverExceedFreeSlots() {
+        for (int i = 0; i < 5; i++) normalQueue.addToQueue(player(false, false).getUniqueId());
+        online(399);
+        worker.run();
+        assertEquals(4, normalQueue.queueLength());
+    }
+
+    @Test
+    void priorityPlayersUseFreeSlotsFirst() {
+        Player normal = player(false, false);
+        Player priority = player(true, false);
+        normalQueue.addToQueue(normal.getUniqueId());
+        priorityQueue.addToQueue(priority.getUniqueId());
+        online(399);
+        worker.run();
+        verify(priority).createConnectionRequest(mainServer);
+        verify(normal, never()).createConnectionRequest(mainServer);
+    }
+
+    @Test
+    void playerStillConnectingToQueueServerKeepsTheirPlace() {
+        Player connecting = player(false, false);
+        Player behind = player(false, false);
+        when(connecting.getCurrentServer()).thenReturn(Optional.empty());
+        waiting.remove(connecting);
+        normalQueue.addToQueue(connecting.getUniqueId());
+        normalQueue.addToQueue(behind.getUniqueId());
+        worker.run();
+        assertEquals(List.of(connecting.getUniqueId(), behind.getUniqueId()), normalQueue.getUUIDsInQueue());
+    }
+
+    @Test
+    void processingErrorKeepsPlayerQueued() {
+        Player player = player(false, false);
+        normalQueue.addToQueue(player.getUniqueId());
+        doThrow(new RuntimeException("boom")).when(player).sendMessage(any(Component.class));
+        worker.run();
+        assertTrue(normalQueue.isInQueue(player.getUniqueId()));
+    }
+
+    private void rejectConnections(Player player) {
+        ConnectionRequestBuilder.Result result = mock(ConnectionRequestBuilder.Result.class);
+        when(result.getStatus()).thenReturn(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED);
+        when(result.getReasonComponent()).thenReturn(Optional.of(Component.text("You are banned")));
+        ConnectionRequestBuilder request = player.createConnectionRequest(mainServer);
+        doReturn(CompletableFuture.completedFuture(result)).when(request).connect();
+        clearInvocations(player);
     }
 
     private Component containsOfflineHeader(int position) throws Exception {
