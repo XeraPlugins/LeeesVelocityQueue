@@ -66,6 +66,12 @@ back of the queue. The `%wait%` tab list placeholder is estimated from how quick
 players actually left the queue over the last 15 minutes. `custom-query.enable` turns
 the server-list hover text on or off.
 
+If the main server shuts down or crashes, players on it are added to the queue (keeping
+priority status) and sent to the queue server instead of being disconnected
+(`requeue-on-main-kick`). If it stops responding but players are still attached to it, they
+are moved after `main-down-move-delay-seconds` (default `10`) when `queue-on-main-down` is
+on. Bypass players are moved too but not queued, and go back as soon as it is online.
+
 When a player is moved to the main server, the `messages.queue-end` message ("Connecting
 to 8b8t...") is sent in chat and, by default, also shown as a title and above the hotbar.
 Turn those off with `messages.queue-end-title-enabled` and `messages.queue-end-hotbar-enabled`.

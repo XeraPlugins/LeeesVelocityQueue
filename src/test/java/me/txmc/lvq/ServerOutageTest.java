@@ -1,5 +1,6 @@
 package me.txmc.lvq;
 
+import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.ConnectionRequestBuilder;
 import com.velocitypowered.api.proxy.Player;
@@ -8,6 +9,7 @@ import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.proxy.server.ServerPing;
+import me.txmc.lvq.listeners.DisconnectListener;
 import me.txmc.lvq.listeners.PreConnectListener;
 import me.txmc.lvq.workers.MessageWorker;
 import me.txmc.lvq.workers.QueueWorker;
@@ -46,6 +48,7 @@ class ServerOutageTest {
     private PlayerQueue priorityQueue;
     private QueueWorker worker;
     private final List<Player> waiting = new ArrayList<>();
+    private final List<Player> onMain = new ArrayList<>();
     private final Map<UUID, Player> players = new HashMap<>();
 
     @BeforeEach
@@ -79,6 +82,7 @@ class ServerOutageTest {
         when(mainServer.getServerInfo()).thenReturn(new ServerInfo("8b8t", new InetSocketAddress("localhost", 25566)));
         when(queueServer.getServerInfo()).thenReturn(new ServerInfo("queue", new InetSocketAddress("localhost", 25567)));
         when(queueServer.getPlayersConnected()).thenAnswer(invocation -> new ArrayList<>(waiting));
+        when(mainServer.getPlayersConnected()).thenAnswer(invocation -> new ArrayList<>(onMain));
         when(proxy.getPlayer(any(UUID.class))).thenAnswer(invocation -> Optional.ofNullable(players.get(invocation.getArgument(0))));
         offline();
         worker = new QueueWorker(plugin);
@@ -348,6 +352,85 @@ class ServerOutageTest {
         online(0);
         worker.run();
         verify(plugin).showConnectingMessage(player);
+    }
+
+    @Test
+    void playersLeftOnADeadMainServerAreQueuedAndSentToTheQueueServer() throws Exception {
+        config.node("main-down-move-delay-seconds").set(0);
+        worker.reloadConfig();
+        Player normal = onMainServer(false, false);
+        Player priority = onMainServer(true, false);
+        Player bypass = onMainServer(false, true);
+        worker.run();
+        assertTrue(normalQueue.isInQueue(normal.getUniqueId()));
+        assertTrue(priorityQueue.isInQueue(priority.getUniqueId()));
+        assertFalse(normalQueue.isInQueue(bypass.getUniqueId()) || priorityQueue.isInQueue(bypass.getUniqueId()));
+        for (Player player : List.of(normal, priority, bypass)) {
+            verify(player).createConnectionRequest(queueServer);
+        }
+        worker.run();
+        verify(normal, times(1)).createConnectionRequest(queueServer);
+    }
+
+    @Test
+    void playersAreNotMovedBeforeTheDelayOrWhenDisabled() throws Exception {
+        Player normal = onMainServer(false, false);
+        worker.run();
+        verify(normal, never()).createConnectionRequest(queueServer);
+        config.node("main-down-move-delay-seconds").set(0);
+        config.node("queue-on-main-down").set(false);
+        worker.reloadConfig();
+        worker.run();
+        verify(normal, never()).createConnectionRequest(queueServer);
+        assertFalse(normalQueue.isInQueue(normal.getUniqueId()));
+    }
+
+    @Test
+    void playersOnAHealthyMainServerStayPut() throws Exception {
+        config.node("main-down-move-delay-seconds").set(0);
+        worker.reloadConfig();
+        online(10);
+        Player normal = onMainServer(false, false);
+        worker.run();
+        verify(normal, never()).createConnectionRequest(queueServer);
+    }
+
+    @Test
+    void kickFromMainRequeuesAndRedirectsEveryoneToTheQueueServer() {
+        when(plugin.isRequeueOnMainKick()).thenReturn(true);
+        DisconnectListener listener = new DisconnectListener(plugin);
+        Player normal = onMainServer(false, false);
+        Player bypass = onMainServer(false, true);
+        for (Player player : List.of(normal, bypass)) {
+            KickedFromServerEvent event = new KickedFromServerEvent(player, mainServer, Component.text("Server closed"), false,
+                    KickedFromServerEvent.DisconnectPlayer.create(Component.text("Server closed")));
+            listener.onKick(event);
+            assertInstanceOf(KickedFromServerEvent.RedirectPlayer.class, event.getResult());
+            assertEquals(queueServer, ((KickedFromServerEvent.RedirectPlayer) event.getResult()).getServer());
+        }
+        assertTrue(normalQueue.isInQueue(normal.getUniqueId()));
+        assertFalse(normalQueue.isInQueue(bypass.getUniqueId()));
+    }
+
+    private Player onMainServer(boolean priority, boolean bypass) {
+        Player player = player(priority, bypass);
+        waiting.remove(player);
+        ServerConnection connection = mock(ServerConnection.class);
+        when(connection.getServerInfo()).thenAnswer(invocation -> mainServer.getServerInfo());
+        when(player.getCurrentServer()).thenReturn(Optional.of(connection));
+        onMain.add(player);
+        ConnectionRequestBuilder request = mock(ConnectionRequestBuilder.class);
+        ConnectionRequestBuilder.Result result = mock(ConnectionRequestBuilder.Result.class);
+        when(result.getStatus()).thenReturn(ConnectionRequestBuilder.Status.SUCCESS);
+        when(request.connect()).thenAnswer(invocation -> {
+            onMain.remove(player);
+            waiting.add(player);
+            when(connection.getServerInfo()).thenAnswer(ignored -> queueServer.getServerInfo());
+            return CompletableFuture.completedFuture(result);
+        });
+        when(player.createConnectionRequest(queueServer)).thenReturn(request);
+        clearInvocations(player);
+        return player;
     }
 
     private void rejectConnections(Player player) {
