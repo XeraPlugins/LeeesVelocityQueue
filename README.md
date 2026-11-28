@@ -56,7 +56,7 @@ The main server is checked every second (with a three-second ping timeout). Whil
 unreachable, players keep their normal or priority queue positions and nobody is sent over
 until it responds again. The tab list, title and hotbar keep showing the normal queue
 information, and each periodic chat position message is followed by
-`messages.server-down` ("8b8t is offline, the queue will resume once it's back online").
+`messages.server-down` ("8b8t is down. The queue temporarily paused").
 Set it to `""` to turn it off.
 
 ---
