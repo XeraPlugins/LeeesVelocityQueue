@@ -343,6 +343,8 @@ public class QueueWorker implements Runnable, Reloadable {
             normalQueue.addToQueue(player.getUniqueId());
         }
         plugin.showPositionMessage(player);
+        // Show the queue tab list straight away too, like the title and "server is full" message.
+        updateTablist(player);
     }
 
     private void recordTransfer() {

@@ -3,11 +3,13 @@ package me.txmc.lvq.listeners;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.command.CommandExecuteEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import me.txmc.lvq.Main;
 import me.txmc.lvq.PlayerQueue;
+import me.txmc.lvq.workers.QueueWorker;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -70,6 +72,28 @@ public class PreConnectListener {
             if (!player.getCurrentServer().map(con -> con.getServerInfo().getName().equals(plugin.getQueueServer().getServerInfo().getName())).orElse(false)) return;
             plugin.getQueueWorker().notifyWaiting(player);
         }).delay(Duration.ofMillis(500)).schedule();
+    }
+
+    /**
+     * Velocity clears the tab list header and footer when a player switches servers, so the queue tab list is
+     * sent as soon as the player lands on the queue server, then again shortly after in case the queue server
+     * sends its own, instead of waiting for the next once-a-second queue update.
+     */
+    @Subscribe
+    public void onPostConnect(ServerPostConnectEvent event) {
+        Player player = event.getPlayer();
+        if (player.hasPermission("lvq.bypass")) return;
+        RegisteredServer queueServer = plugin.getQueueServer();
+        QueueWorker worker = plugin.getQueueWorker();
+        if (queueServer == null || worker == null || !isOnQueueServer(player, queueServer)) return;
+        UUID uuid = player.getUniqueId();
+        if (!prioQueue.isInQueue(uuid) && !normalQueue.isInQueue(uuid)) return;
+        worker.updateTablist(player);
+        for (long delayMs : new long[]{250L, 1000L}) {
+            plugin.getServer().getScheduler().buildTask(plugin, () -> {
+                if (player.isActive()) worker.updateTablist(player);
+            }).delay(Duration.ofMillis(delayMs)).schedule();
+        }
     }
 
     private boolean isConfigured(RegisteredServer mainServer, RegisteredServer queueServer) {
