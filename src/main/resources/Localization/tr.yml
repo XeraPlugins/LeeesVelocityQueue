@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (tr). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Sıradaki konumun: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Sıradaki konumun: &l%d"
+queue-position-title: "&6Sıradaki konumun: &l%d"
+server-full: "&r&68b8t dolu"
+server-down: "&c8b8t kapalı. Sıra geçici olarak durduruldu" # chat, while the main server is down
+queue-end: "&68b8t'ye bağlanılıyor..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t dolu"
+    - "Sıradaki konumun: &l%position%"
+    - "&r&6Tahmini süre: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Öncelikli sıradasın, sunucuda boş yer açılmasını bekle"
+    - ""
+    - "&7İletişim: contact@8b8t.me"
+    - "&7Tartışma: https://discord.8b8t.me"
+    - "&7Web: https://www.8b8t.me"
+    - "&7Bunlar tek resmi 8b8t siteleri ve adresleridir"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Öncelikli sıra için shop.8b8t.me adresinden bir rütbe satın al"
+    - ""
+    - "&7İletişim: contact@8b8t.me"
+    - "&7Tartışma: https://discord.8b8t.me"
+    - "&7Web: https://www.8b8t.me"
+    - "&7Bunlar tek resmi 8b8t siteleri ve adresleridir"
+    - ""

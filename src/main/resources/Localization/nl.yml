@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (nl). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Positie in de wachtrij: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Positie in de wachtrij: &l%d"
+queue-position-title: "&6Positie in de wachtrij: &l%d"
+server-full: "&r&68b8t is vol"
+server-down: "&c8b8t is offline. De wachtrij is tijdelijk gepauzeerd" # chat, while the main server is down
+queue-end: "&6Verbinden met 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t is vol"
+    - "Positie in de wachtrij: &l%position%"
+    - "&r&6Geschatte tijd: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Je hebt een prioriteitswachtrij, wacht tot er een plek vrijkomt op de server"
+    - ""
+    - "&7Contact: contact@8b8t.me"
+    - "&7Discussie: https://discord.8b8t.me"
+    - "&7Website: https://www.8b8t.me"
+    - "&7Dit zijn de enige officiële 8b8t-websites en contactpunten"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Koop een rang voor de prioriteitswachtrij op shop.8b8t.me"
+    - ""
+    - "&7Contact: contact@8b8t.me"
+    - "&7Discussie: https://discord.8b8t.me"
+    - "&7Website: https://www.8b8t.me"
+    - "&7Dit zijn de enige officiële 8b8t-websites en contactpunten"
+    - ""

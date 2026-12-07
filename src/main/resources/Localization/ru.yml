@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (ru). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Позиция в очереди: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Позиция в очереди: &l%d"
+queue-position-title: "&6Позиция в очереди: &l%d"
+server-full: "&r&68b8t заполнен"
+server-down: "&c8b8t недоступен. Очередь временно приостановлена" # chat, while the main server is down
+queue-end: "&6Подключение к 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t заполнен"
+    - "Позиция в очереди: &l%position%"
+    - "&r&6Примерное время: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6У вас приоритетная очередь, дождитесь свободного места на сервере"
+    - ""
+    - "&7Почта: contact@8b8t.me"
+    - "&7Обсуждения: https://discord.8b8t.me"
+    - "&7Сайт: https://www.8b8t.me"
+    - "&7Это единственные официальные ресурсы 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Купите ранг, чтобы получить приоритетную очередь: shop.8b8t.me"
+    - ""
+    - "&7Почта: contact@8b8t.me"
+    - "&7Обсуждения: https://discord.8b8t.me"
+    - "&7Сайт: https://www.8b8t.me"
+    - "&7Это единственные официальные ресурсы 8b8t"
+    - ""

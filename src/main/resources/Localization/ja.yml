@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (ja). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6待機列の順番: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6待機列の順番: &l%d"
+queue-position-title: "&6待機列の順番: &l%d"
+server-full: "&r&68b8t は満員です"
+server-down: "&c8b8t がダウンしています。待機列は一時停止中です" # chat, while the main server is down
+queue-end: "&68b8t に接続中..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t は満員です"
+    - "待機列の順番: &l%position%"
+    - "&r&6予想待ち時間: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6優先待機列のステータスがあります。サーバーの空きをお待ちください"
+    - ""
+    - "&7連絡先: contact@8b8t.me"
+    - "&7議論: https://discord.8b8t.me"
+    - "&7ウェブサイト: https://www.8b8t.me"
+    - "&7これらが唯一の公式8b8tサイトおよび連絡先です"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6shop.8b8t.me でランクを購入すると優先待機列を利用できます"
+    - ""
+    - "&7連絡先: contact@8b8t.me"
+    - "&7議論: https://discord.8b8t.me"
+    - "&7ウェブサイト: https://www.8b8t.me"
+    - "&7これらが唯一の公式8b8tサイトおよび連絡先です"
+    - ""

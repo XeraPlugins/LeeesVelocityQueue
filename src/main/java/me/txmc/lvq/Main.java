@@ -16,6 +16,7 @@ import me.txmc.lvq.commands.LvqCommand;
 import me.txmc.lvq.listeners.DisconnectListener;
 import me.txmc.lvq.listeners.PreConnectListener;
 import me.txmc.lvq.listeners.ProxyPingListener;
+import me.txmc.lvq.util.Localization;
 import me.txmc.lvq.workers.MessageWorker;
 import me.txmc.lvq.workers.QueueWorker;
 import org.slf4j.Logger;
@@ -35,7 +36,7 @@ import java.util.concurrent.TimeUnit;
 
 @Plugin(id = "leeesvelocityqueue",
         name = "LeeesVelocityQueue",
-        version = "1.3.1-RELEASE", description = "A 2b2t like queue plugin for Velocity",
+        version = "1.4.0-RELEASE", description = "A 2b2t like queue plugin for Velocity",
         authors = {"254n_m", "Leeewith3Es"})
 public class Main implements Reloadable {
     private static final long PING_TIMEOUT_SECONDS = 3L;
@@ -129,6 +130,7 @@ public class Main implements Reloadable {
             }
         }
         config = YamlConfigurationLoader.builder().path(configFile).build().load();
+        Localization.load(dataDirectory, logger);
     }
 
     @Override

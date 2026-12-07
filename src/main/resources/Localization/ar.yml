@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (ar). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6ترتيبك في الطابور: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6ترتيبك في الطابور: &l%d"
+queue-position-title: "&6ترتيبك في الطابور: &l%d"
+server-full: "&r&68b8t ممتلئ"
+server-down: "&c8b8t متوقف. الطابور متوقف مؤقتًا" # chat, while the main server is down
+queue-end: "&6جارٍ الاتصال بـ 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t ممتلئ"
+    - "ترتيبك في الطابور: &l%position%"
+    - "&r&6الوقت المتوقع: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6لديك أولوية في الطابور، يرجى انتظار مكان فارغ في السيرفر"
+    - ""
+    - "&7التواصل: contact@8b8t.me"
+    - "&7النقاش: https://discord.8b8t.me"
+    - "&7الموقع: https://www.8b8t.me"
+    - "&7هذه هي المواقع وطرق التواصل الرسمية الوحيدة لـ 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6اشترِ رتبة للحصول على أولوية في الطابور عبر shop.8b8t.me"
+    - ""
+    - "&7التواصل: contact@8b8t.me"
+    - "&7النقاش: https://discord.8b8t.me"
+    - "&7الموقع: https://www.8b8t.me"
+    - "&7هذه هي المواقع وطرق التواصل الرسمية الوحيدة لـ 8b8t"
+    - ""

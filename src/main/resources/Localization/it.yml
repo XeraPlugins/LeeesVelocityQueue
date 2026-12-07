@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (it). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Posizione in coda: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Posizione in coda: &l%d"
+queue-position-title: "&6Posizione in coda: &l%d"
+server-full: "&r&68b8t è pieno"
+server-down: "&c8b8t è offline. La coda è temporaneamente in pausa" # chat, while the main server is down
+queue-end: "&6Connessione a 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t è pieno"
+    - "Posizione in coda: &l%position%"
+    - "&r&6Tempo stimato: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Hai la coda prioritaria, attendi che si liberi un posto sul server"
+    - ""
+    - "&7Contatto: contact@8b8t.me"
+    - "&7Discussioni: https://discord.8b8t.me"
+    - "&7Sito web: https://www.8b8t.me"
+    - "&7Questi sono gli unici siti e contatti ufficiali di 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Acquista un grado per ottenere la coda prioritaria su shop.8b8t.me"
+    - ""
+    - "&7Contatto: contact@8b8t.me"
+    - "&7Discussioni: https://discord.8b8t.me"
+    - "&7Sito web: https://www.8b8t.me"
+    - "&7Questi sono gli unici siti e contatti ufficiali di 8b8t"
+    - ""
