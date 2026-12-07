@@ -30,6 +30,20 @@ jobs:
           name: LeeesVelocityQueue
           path: target/LeeesVelocityQueue-*.jar
 
+      - name: Get version
+        id: version
+        run: echo "version=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish version release
+        if: github.ref == 'refs/heads/master'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: "LeeesVelocityQueue ${{ steps.version.outputs.version }}"
+          body: "LeeesVelocityQueue ${{ steps.version.outputs.version }}"
+          make_latest: false
+          files: target/LeeesVelocityQueue-*.jar
+
       - name: Publish latest release
         if: github.ref == 'refs/heads/master'
         uses: softprops/action-gh-release@v2
