@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (he). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6מיקום בתור: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6מיקום בתור: &l%d"
+queue-position-title: "&6מיקום בתור: &l%d"
+server-full: "&r&68b8t מלא"
+server-down: "&c8b8t למטה. התור מושהה זמנית" # chat, while the main server is down
+queue-end: "&6מתחבר ל-8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t מלא"
+    - "מיקום בתור: &l%position%"
+    - "&r&6זמן משוער: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6יש לך תור מועדף, המתן למקום פנוי בשרת"
+    - ""
+    - "&7צור קשר: contact@8b8t.me"
+    - "&7דיונים: https://discord.8b8t.me"
+    - "&7אתר: https://www.8b8t.me"
+    - "&7אלה הם האתרים והקשרים הרשמיים היחידים של 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6קנה דרגה כדי לקבל תור מועדף ב-shop.8b8t.me"
+    - ""
+    - "&7צור קשר: contact@8b8t.me"
+    - "&7דיונים: https://discord.8b8t.me"
+    - "&7אתר: https://www.8b8t.me"
+    - "&7אלה הם האתרים והקשרים הרשמיים היחידים של 8b8t"
+    - ""

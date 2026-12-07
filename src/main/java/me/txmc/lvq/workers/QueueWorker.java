@@ -7,6 +7,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import me.txmc.lvq.Main;
 import me.txmc.lvq.PlayerQueue;
 import me.txmc.lvq.Reloadable;
+import me.txmc.lvq.util.Localization;
 import me.txmc.lvq.util.Utils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -45,11 +46,6 @@ public class QueueWorker implements Runnable, Reloadable {
     private boolean queueOnMainDown;
     private long mainDownMoveDelayMs;
     private long queueGraceMs;
-    private String queueEndMessage;
-    private String serverFullMessage;
-    private String tabHeader;
-    private TextComponent prioFooter;
-    private TextComponent normalFooter;
 
     public QueueWorker(Main plugin) {
         this.plugin = plugin;
@@ -136,7 +132,9 @@ public class QueueWorker implements Runnable, Reloadable {
     private void updateTablist(Player player, int position, boolean priority) {
         if (position < 0) return;
         try {
-            player.sendPlayerListHeaderAndFooter(parseHeader(position, priority), priority ? prioFooter : normalFooter);
+            String footerKey = priority ? "priority-queue-footer" : "normal-queue-footer";
+            player.sendPlayerListHeaderAndFooter(parseHeader(player, position, priority),
+                    parseFooter(Localization.getList(player, "tablist", footerKey)));
         } catch (Throwable t) {
             plugin.getLogger().atWarn().setCause(t).log("Failed to update tablist for {}", player.getUsername());
         }
@@ -162,7 +160,7 @@ public class QueueWorker implements Runnable, Reloadable {
     }
 
     public void notifyWaiting(Player player) {
-        if (plugin.getServerFullSent().add(player.getUniqueId())) sendMessage(player, serverFullMessage);
+        if (plugin.getServerFullSent().add(player.getUniqueId())) sendMessage(player, Localization.get(player, "server-full"));
     }
 
     private int processQueue(PlayerQueue queue, int budget, String queueName, String mainName) {
@@ -257,7 +255,7 @@ public class QueueWorker implements Runnable, Reloadable {
         if (!plugin.isMainServerOnline()) return false;
         if (!pendingTransfers.add(uuid)) return false;
         lastAttempt.put(uuid, System.currentTimeMillis());
-        sendMessage(player, queueEndMessage);
+        sendMessage(player, Localization.get(player, "queue-end"));
         plugin.showConnectingMessage(player);
         CompletableFuture<ConnectionRequestBuilder.Result> future;
         try {
@@ -378,18 +376,13 @@ public class QueueWorker implements Runnable, Reloadable {
             queueGraceMs = plugin.getConfig().node("queue-grace-ms").getLong(5000L);
             queueOnMainDown = plugin.getConfig().node("queue-on-main-down").getBoolean(true);
             mainDownMoveDelayMs = Math.max(0L, plugin.getConfig().node("main-down-move-delay-seconds").getLong(10L)) * 1000L;
-            queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
-            serverFullMessage = plugin.getConfig().node("messages", "server-full").getString();
-            tabHeader = String.join("\n", plugin.getConfig().node("tablist", "header").getList(String.class, List.of()));
-            prioFooter = parseFooter(plugin.getConfig().node("tablist", "priority-queue-footer").getList(String.class, List.of()));
-            normalFooter = parseFooter(plugin.getConfig().node("tablist", "normal-queue-footer").getList(String.class, List.of()));
         } catch (Throwable t) {
             plugin.getLogger().atError().setCause(t).log("Failed to load config. Please check stacktrace for more info");
         }
     }
 
-    private TextComponent parseHeader(int posInQueue, boolean priority) {
-        String raw = tabHeader;
+    private TextComponent parseHeader(Player player, int posInQueue, boolean priority) {
+        String raw = String.join("\n", Localization.getList(player, "tablist", "header"));
         if (raw.contains("%position%")) raw = raw.replace("%position%", String.valueOf(posInQueue));
         if (raw.contains("%wait%")) {
             // Regular players also wait for everyone in the priority queue.

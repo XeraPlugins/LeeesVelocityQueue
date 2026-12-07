@@ -11,21 +11,26 @@ import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.proxy.server.ServerPing;
 import me.txmc.lvq.listeners.DisconnectListener;
 import me.txmc.lvq.listeners.PreConnectListener;
+import me.txmc.lvq.util.Localization;
 import me.txmc.lvq.workers.MessageWorker;
 import me.txmc.lvq.workers.QueueWorker;
 import net.kyori.adventure.text.Component;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,8 +57,22 @@ class ServerOutageTest {
     private final List<Player> onMain = new ArrayList<>();
     private final Map<UUID, Player> players = new HashMap<>();
 
+    @TempDir
+    Path dataDirectory;
+
+    /** English text from the bundled language file (mock players have no locale, so they get English). */
+    private static String en(String key) {
+        return Localization.get(null, key);
+    }
+
+    @AfterEach
+    void resetLanguages() {
+        Localization.reset();
+    }
+
     @BeforeEach
     void setUp() throws Exception {
+        Localization.reset();
         plugin = mock(Main.class);
         mainServer = mock(RegisteredServer.class);
         queueServer = mock(RegisteredServer.class);
@@ -170,7 +189,7 @@ class ServerOutageTest {
         Player player = player(false, false);
         online(400);
         worker.run();
-        verify(player).sendMessage(translateChars(config.node("messages", "server-full").getString()));
+        verify(player).sendMessage(translateChars(en("server-full")));
         verify(player, never()).sendMessage(translateChars(SERVER_DOWN));
         verify(player, never()).createConnectionRequest(mainServer);
         assertTrue(normalQueue.isInQueue(player.getUniqueId()));
@@ -232,7 +251,7 @@ class ServerOutageTest {
         normalQueue.addToQueue(player.getUniqueId());
         plugin.getServerFullSent().add(player.getUniqueId());
         MessageWorker messages = new MessageWorker(plugin);
-        Component position = translateChars(String.format(config.node("messages", "queue-position").getString(), 1));
+        Component position = translateChars(String.format(en("queue-position"), 1));
         messages.run();
         verify(player).sendMessage(position);
         verify(player).sendMessage(translateChars(SERVER_DOWN));
@@ -252,20 +271,55 @@ class ServerOutageTest {
         config.node("messages", "queue-position-chat-enabled").set(false);
         new MessageWorker(plugin).run();
         verify(player).sendMessage(translateChars(SERVER_DOWN));
-        config.node("messages", "server-down").set("");
+        writeLanguageFile("en", "server-down: \"\"\n");
         clearInvocations(player);
         new MessageWorker(plugin).run();
         verify(player, never()).sendMessage(any(Component.class));
     }
 
     @Test
-    void oldConfigurationsReceiveTheOfflineMessageDefault() throws Exception {
-        config.node("messages", "server-down").raw(null);
+    void editedLanguageFileMissingAMessageFallsBackToTheBuiltInText() throws Exception {
+        writeLanguageFile("en", "queue-position: \"&6Custom position: &l%d\"\n");
         Player player = player(false, false);
         normalQueue.addToQueue(player.getUniqueId());
         plugin.getServerFullSent().add(player.getUniqueId());
         new MessageWorker(plugin).run();
-        verify(player).sendMessage(translateChars("&c8b8t is down. The queue is temporarily paused"));
+        verify(player).sendMessage(translateChars("&6Custom position: &l1"));
+        verify(player).sendMessage(translateChars(SERVER_DOWN));
+    }
+
+    @Test
+    void playersSeeTheirOwnLanguageAndUnsupportedLanguagesFallBackToEnglish() {
+        Player spanish = player(false, false);
+        when(spanish.getEffectiveLocale()).thenReturn(Locale.forLanguageTag("es-MX"));
+        Player german = player(false, false);
+        when(german.getEffectiveLocale()).thenReturn(Locale.GERMAN);
+        online(400);
+        worker.run();
+        verify(spanish).sendMessage(translateChars("&r&68b8t está lleno"));
+        verify(german).sendMessage(translateChars(en("server-full")));
+    }
+
+    @Test
+    void everyBundledLanguageHasEveryMessage() {
+        for (String lang : Localization.LANGUAGES) {
+            Player player = mock(Player.class);
+            when(player.getEffectiveLocale()).thenReturn(Locale.forLanguageTag(lang));
+            for (String key : List.of("queue-position", "queue-position-hotbar", "queue-position-title",
+                    "server-full", "server-down", "queue-end")) {
+                assertNotNull(Localization.get(player, key), lang + " is missing " + key);
+            }
+            assertEquals(7, Localization.getList(player, "tablist", "header").size(), lang + " tab list header");
+            assertFalse(Localization.getList(player, "tablist", "normal-queue-footer").isEmpty(), lang + " footer");
+        }
+    }
+
+    /** Writes an edited language file into the plugin folder and loads it, like a server owner editing it. */
+    private void writeLanguageFile(String lang, String content) throws Exception {
+        Path dir = dataDirectory.resolve("Localization");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve(lang + ".yml"), content);
+        Localization.load(dataDirectory, null);
     }
 
     @Test
@@ -275,9 +329,9 @@ class ServerOutageTest {
         Player player = player(false, false);
         normalQueue.addToQueue(player.getUniqueId());
         new MessageWorker(plugin).refreshAll();
-        Component position = translateChars(String.format(config.node("messages", "queue-position-title").getString(), 1));
+        Component position = translateChars(String.format(en("queue-position-title"), 1));
         verify(player).showTitle(argThat(title -> title.title().equals(position)));
-        verify(player).sendActionBar(translateChars(String.format(config.node("messages", "queue-position-hotbar").getString(), 1)));
+        verify(player).sendActionBar(translateChars(String.format(en("queue-position-hotbar"), 1)));
     }
 
 
@@ -355,7 +409,7 @@ class ServerOutageTest {
         Player player = player(false, false);
         MessageWorker messages = new MessageWorker(plugin);
         messages.showConnecting(player);
-        Component connecting = translateChars(config.node("messages", "queue-end").getString());
+        Component connecting = translateChars(en("queue-end"));
         verify(player).sendActionBar(connecting);
         verify(player).showTitle(argThat(title -> title.title().equals(connecting)));
     }

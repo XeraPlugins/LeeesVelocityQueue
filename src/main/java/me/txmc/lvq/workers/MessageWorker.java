@@ -4,6 +4,7 @@ import com.velocitypowered.api.proxy.Player;
 import me.txmc.lvq.Main;
 import me.txmc.lvq.PlayerQueue;
 import me.txmc.lvq.Reloadable;
+import me.txmc.lvq.util.Localization;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 
@@ -20,18 +21,12 @@ public class MessageWorker implements Runnable, Reloadable {
     private static final Duration TITLE_STAY = Duration.ofMillis(5000L);
     private static final Duration TITLE_FADE_OUT = Duration.ZERO;
     private static final Title.Times TITLE_TIMES = Title.Times.times(TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
-    static final String DEFAULT_SERVER_DOWN = "&c8b8t is down. The queue is temporarily paused";
     private final Main plugin;
     private final PlayerQueue prioQueue;
     private final PlayerQueue normalQueue;
-    private String queuePositionMessage;
-    private String serverDownMessage;
     private boolean queuePositionChatEnabled;
-    private String queuePositionHotbar;
     private boolean queuePositionHotbarEnabled;
-    private String queuePositionTitle;
     private boolean queuePositionTitleEnabled;
-    private String queueEndMessage;
     private boolean queueEndTitleEnabled;
     private boolean queueEndHotbarEnabled;
 
@@ -44,26 +39,26 @@ public class MessageWorker implements Runnable, Reloadable {
 
     /**
      * Periodic chat message: the queue position, followed by the server-down message while the
-     * main server is unreachable. The server-down message is chat only.
+     * main server is unreachable. The server-down message is chat only. Both are in the player's language.
      */
     @Override
     public void run() {
-        String position = queuePositionChatEnabled && !isBlank(queuePositionMessage) ? queuePositionMessage : null;
-        String down = !plugin.isMainServerOnline() && !isBlank(serverDownMessage) ? serverDownMessage : null;
-        if (position == null && down == null) return;
+        boolean position = queuePositionChatEnabled;
+        boolean down = !plugin.isMainServerOnline();
+        if (!position && !down) return;
         sendChat(prioQueue, position, down);
         sendChat(normalQueue, position, down);
     }
 
-    private void sendChat(PlayerQueue queue, String positionMessage, String downMessage) {
+    private void sendChat(PlayerQueue queue, boolean showPosition, boolean showDown) {
         List<UUID> uuids = queue.getUUIDsInQueue();
         for (int i = 0; i < uuids.size(); i++) {
             UUID uuid = uuids.get(i);
             if (!plugin.getServerFullSent().contains(uuid)) continue;
             int position = i + 1;
             plugin.getServer().getPlayer(uuid).ifPresent(p -> {
-                if (positionMessage != null) sendMessage(p, positionMessage, position);
-                if (downMessage != null) sendMessage(p, downMessage, position);
+                if (showPosition) sendMessage(p, Localization.get(p, "queue-position"), position);
+                if (showDown) sendMessage(p, Localization.get(p, "server-down"), position);
             });
         }
     }
@@ -76,11 +71,13 @@ public class MessageWorker implements Runnable, Reloadable {
 
     private void showPosition(Player player, int position) {
         if (position < 0) return;
-        if (queuePositionHotbarEnabled && !isBlank(queuePositionHotbar)) {
-            player.sendActionBar(translateChars(format(queuePositionHotbar, position)));
+        if (queuePositionHotbarEnabled) {
+            String hotbar = Localization.get(player, "queue-position-hotbar");
+            if (!isBlank(hotbar)) player.sendActionBar(translateChars(format(hotbar, position)));
         }
-        if (queuePositionTitleEnabled && !isBlank(queuePositionTitle)) {
-            player.showTitle(Title.title(translateChars(format(queuePositionTitle, position)), Component.empty(), TITLE_TIMES));
+        if (queuePositionTitleEnabled) {
+            String title = Localization.get(player, "queue-position-title");
+            if (!isBlank(title)) player.showTitle(Title.title(translateChars(format(title, position)), Component.empty(), TITLE_TIMES));
         }
     }
 
@@ -89,16 +86,15 @@ public class MessageWorker implements Runnable, Reloadable {
      * being moved to the main server, if enabled. The chat copy is sent by the queue worker.
      */
     public void showConnecting(Player player) {
-        if (isBlank(queueEndMessage)) return;
-        if (queueEndHotbarEnabled) player.sendActionBar(translateChars(queueEndMessage));
-        if (queueEndTitleEnabled) player.showTitle(Title.title(translateChars(queueEndMessage), Component.empty(), TITLE_TIMES));
+        String queueEnd = Localization.get(player, "queue-end");
+        if (isBlank(queueEnd)) return;
+        if (queueEndHotbarEnabled) player.sendActionBar(translateChars(queueEnd));
+        if (queueEndTitleEnabled) player.showTitle(Title.title(translateChars(queueEnd), Component.empty(), TITLE_TIMES));
     }
 
     /** Refreshes the hotbar and title for every queued player. Runs once a second. */
     public void refreshAll() {
-        boolean hotbar = queuePositionHotbarEnabled && !isBlank(queuePositionHotbar);
-        boolean title = queuePositionTitleEnabled && !isBlank(queuePositionTitle);
-        if (!hotbar && !title) return;
+        if (!queuePositionHotbarEnabled && !queuePositionTitleEnabled) return;
         refresh(prioQueue);
         refresh(normalQueue);
     }
@@ -121,14 +117,10 @@ public class MessageWorker implements Runnable, Reloadable {
 
     @Override
     public void reloadConfig() {
-        queuePositionMessage = plugin.getConfig().node("messages", "queue-position").getString();
+        // Message text comes from the language files; config.yml only switches each display on or off.
         queuePositionChatEnabled = plugin.getConfig().node("messages", "queue-position-chat-enabled").getBoolean(true);
-        serverDownMessage = plugin.getConfig().node("messages", "server-down").getString(DEFAULT_SERVER_DOWN);
-        queuePositionHotbar = plugin.getConfig().node("messages", "queue-position-hotbar").getString("");
         queuePositionHotbarEnabled = plugin.getConfig().node("messages", "queue-position-hotbar-enabled").getBoolean(true);
-        queuePositionTitle = plugin.getConfig().node("messages", "queue-position-title").getString("");
         queuePositionTitleEnabled = plugin.getConfig().node("messages", "queue-position-title-enabled").getBoolean(false);
-        queueEndMessage = plugin.getConfig().node("messages", "queue-end").getString();
         queueEndTitleEnabled = plugin.getConfig().node("messages", "queue-end-title-enabled").getBoolean(true);
         queueEndHotbarEnabled = plugin.getConfig().node("messages", "queue-end-hotbar-enabled").getBoolean(true);
     }

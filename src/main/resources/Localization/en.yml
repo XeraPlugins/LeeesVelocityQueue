@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (en). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Position in queue: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Position in queue: &l%d"
+queue-position-title: "&6Position in queue: &l%d"
+server-full: "&r&68b8t is full"
+server-down: "&c8b8t is down. The queue is temporarily paused" # chat, while the main server is down
+queue-end: "&6Connecting to 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t is full"
+    - "Position in queue: &l%position%"
+    - "&r&6Estimated time: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6You have priority queue status please wait for an available slot on the server"
+    - ""
+    - "&7Contact: contact@8b8t.me"
+    - "&7Discussion: https://discord.8b8t.me"
+    - "&7Website: https://www.8b8t.me"
+    - "&7These are the only official 8b8t websites and contacts"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Purchase a rank to receive priority queue status by visiting shop.8b8t.me"
+    - ""
+    - "&7Contact: contact@8b8t.me"
+    - "&7Discussion: https://discord.8b8t.me"
+    - "&7Website: https://www.8b8t.me"
+    - "&7These are the only official 8b8t websites and contacts"
+    - ""
