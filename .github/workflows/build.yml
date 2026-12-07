@@ -53,3 +53,16 @@ jobs:
           body: "Automated build of the master branch."
           make_latest: true
           files: target/LeeesVelocityQueue-*.jar
+
+      - name: Commit jar to RELEASEJAR
+        if: github.ref == 'refs/heads/master'
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          jar="RELEASEJAR/LeeesVelocityQueue-${version}.jar"
+          if [ -f "$jar" ]; then echo "$jar already committed"; exit 0; fi
+          cp "target/LeeesVelocityQueue-${version}.jar" "$jar"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$jar"
+          git commit -m "Add LeeesVelocityQueue ${version} jar [skip ci]"
+          git push
