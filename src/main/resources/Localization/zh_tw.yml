@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (zh_tw). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6排隊位置: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6排隊位置: &l%d"
+queue-position-title: "&6排隊位置: &l%d"
+server-full: "&r&68b8t 已滿"
+server-down: "&c8b8t 目前離線，排隊暫時暫停" # chat, while the main server is down
+queue-end: "&6正在連線至 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t 已滿"
+    - "排隊位置: &l%position%"
+    - "&r&6預計時間: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6你擁有優先排隊資格，請等待伺服器空位"
+    - ""
+    - "&7聯絡: contact@8b8t.me"
+    - "&7討論: https://discord.8b8t.me"
+    - "&7網站: https://www.8b8t.me"
+    - "&7以上是 8b8t 唯一的官方網站與聯絡方式"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6在 shop.8b8t.me 購買等級即可獲得優先排隊"
+    - ""
+    - "&7聯絡: contact@8b8t.me"
+    - "&7討論: https://discord.8b8t.me"
+    - "&7網站: https://www.8b8t.me"
+    - "&7以上是 8b8t 唯一的官方網站與聯絡方式"
+    - ""

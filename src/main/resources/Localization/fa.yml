@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (fa). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6جایگاه در صف: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6جایگاه در صف: &l%d"
+queue-position-title: "&6جایگاه در صف: &l%d"
+server-full: "&r&68b8t پر است"
+server-down: "&c8b8t از دسترس خارج است. صف موقتاً متوقف شده است" # chat, while the main server is down
+queue-end: "&6در حال اتصال به 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t پر است"
+    - "جایگاه در صف: &l%position%"
+    - "&r&6زمان تقریبی: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6شما صف ویژه دارید، لطفاً تا خالی شدن جا در سرور صبر کنید"
+    - ""
+    - "&7تماس: contact@8b8t.me"
+    - "&7گفتگو: https://discord.8b8t.me"
+    - "&7وب‌سایت: https://www.8b8t.me"
+    - "&7این‌ها تنها وب‌سایت‌ها و راه‌های ارتباطی رسمی 8b8t هستند"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6برای صف ویژه از shop.8b8t.me رتبه بخرید"
+    - ""
+    - "&7تماس: contact@8b8t.me"
+    - "&7گفتگو: https://discord.8b8t.me"
+    - "&7وب‌سایت: https://www.8b8t.me"
+    - "&7این‌ها تنها وب‌سایت‌ها و راه‌های ارتباطی رسمی 8b8t هستند"
+    - ""

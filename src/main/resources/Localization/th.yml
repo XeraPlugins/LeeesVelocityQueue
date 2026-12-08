@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (th). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6ลำดับในคิว: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6ลำดับในคิว: &l%d"
+queue-position-title: "&6ลำดับในคิว: &l%d"
+server-full: "&r&68b8t เต็มแล้ว"
+server-down: "&c8b8t ล่มอยู่ คิวหยุดชั่วคราว" # chat, while the main server is down
+queue-end: "&6กำลังเชื่อมต่อกับ 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t เต็มแล้ว"
+    - "ลำดับในคิว: &l%position%"
+    - "&r&6เวลาโดยประมาณ: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6คุณมีสิทธิ์คิวพิเศษ โปรดรอจนกว่าจะมีที่ว่างบนเซิร์ฟเวอร์"
+    - ""
+    - "&7ติดต่อ: contact@8b8t.me"
+    - "&7พูดคุย: https://discord.8b8t.me"
+    - "&7เว็บไซต์: https://www.8b8t.me"
+    - "&7นี่คือเว็บไซต์และช่องทางติดต่ออย่างเป็นทางการเพียงแห่งเดียวของ 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6ซื้อแรงก์เพื่อรับสิทธิ์คิวพิเศษได้ที่ shop.8b8t.me"
+    - ""
+    - "&7ติดต่อ: contact@8b8t.me"
+    - "&7พูดคุย: https://discord.8b8t.me"
+    - "&7เว็บไซต์: https://www.8b8t.me"
+    - "&7นี่คือเว็บไซต์และช่องทางติดต่ออย่างเป็นทางการเพียงแห่งเดียวของ 8b8t"
+    - ""

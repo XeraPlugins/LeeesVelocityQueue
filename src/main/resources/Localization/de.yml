@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (de). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Position in der Warteschlange: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Position in der Warteschlange: &l%d"
+queue-position-title: "&6Position in der Warteschlange: &l%d"
+server-full: "&r&68b8t ist voll"
+server-down: "&c8b8t ist offline. Die Warteschlange ist vorübergehend pausiert" # chat, while the main server is down
+queue-end: "&6Verbinde mit 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t ist voll"
+    - "Position in der Warteschlange: &l%position%"
+    - "&r&6Geschätzte Zeit: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Du hast Prioritäts-Warteschlange, bitte warte auf einen freien Platz auf dem Server"
+    - ""
+    - "&7Kontakt: contact@8b8t.me"
+    - "&7Diskussion: https://discord.8b8t.me"
+    - "&7Webseite: https://www.8b8t.me"
+    - "&7Dies sind die einzigen offiziellen Webseiten und Kontakte von 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Kaufe einen Rang für die Prioritäts-Warteschlange auf shop.8b8t.me"
+    - ""
+    - "&7Kontakt: contact@8b8t.me"
+    - "&7Diskussion: https://discord.8b8t.me"
+    - "&7Webseite: https://www.8b8t.me"
+    - "&7Dies sind die einzigen offiziellen Webseiten und Kontakte von 8b8t"
+    - ""

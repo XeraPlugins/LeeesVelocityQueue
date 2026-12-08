@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (vi). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Vị trí trong hàng chờ: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Vị trí trong hàng chờ: &l%d"
+queue-position-title: "&6Vị trí trong hàng chờ: &l%d"
+server-full: "&r&68b8t đã đầy"
+server-down: "&c8b8t đang ngừng hoạt động. Hàng chờ tạm dừng" # chat, while the main server is down
+queue-end: "&6Đang kết nối tới 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t đã đầy"
+    - "Vị trí trong hàng chờ: &l%position%"
+    - "&r&6Thời gian ước tính: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Bạn có hàng chờ ưu tiên, vui lòng đợi đến khi máy chủ có chỗ trống"
+    - ""
+    - "&7Liên hệ: contact@8b8t.me"
+    - "&7Thảo luận: https://discord.8b8t.me"
+    - "&7Trang web: https://www.8b8t.me"
+    - "&7Đây là các trang web và liên hệ chính thức duy nhất của 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Mua rank để nhận hàng chờ ưu tiên tại shop.8b8t.me"
+    - ""
+    - "&7Liên hệ: contact@8b8t.me"
+    - "&7Thảo luận: https://discord.8b8t.me"
+    - "&7Trang web: https://www.8b8t.me"
+    - "&7Đây là các trang web và liên hệ chính thức duy nhất của 8b8t"
+    - ""

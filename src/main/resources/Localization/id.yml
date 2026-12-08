@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (id). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Posisi dalam antrean: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Posisi dalam antrean: &l%d"
+queue-position-title: "&6Posisi dalam antrean: &l%d"
+server-full: "&r&68b8t penuh"
+server-down: "&c8b8t sedang down. Antrean dijeda sementara" # chat, while the main server is down
+queue-end: "&6Menghubungkan ke 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t penuh"
+    - "Posisi dalam antrean: &l%position%"
+    - "&r&6Perkiraan waktu: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Kamu punya antrean prioritas, tunggu sampai ada slot kosong di server"
+    - ""
+    - "&7Kontak: contact@8b8t.me"
+    - "&7Diskusi: https://discord.8b8t.me"
+    - "&7Situs web: https://www.8b8t.me"
+    - "&7Ini satu-satunya situs dan kontak resmi 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Beli rank untuk mendapatkan antrean prioritas di shop.8b8t.me"
+    - ""
+    - "&7Kontak: contact@8b8t.me"
+    - "&7Diskusi: https://discord.8b8t.me"
+    - "&7Situs web: https://www.8b8t.me"
+    - "&7Ini satu-satunya situs dan kontak resmi 8b8t"
+    - ""

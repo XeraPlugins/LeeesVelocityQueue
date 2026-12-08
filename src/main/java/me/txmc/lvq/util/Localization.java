@@ -27,8 +27,9 @@ import java.util.stream.Stream;
  * hides it.
  */
 public final class Localization {
-    public static final List<String> LANGUAGES =
-            List.of("ar", "en", "es", "fr", "he", "hi", "it", "ja", "nl", "pt", "ru", "tr", "zh");
+    public static final List<String> LANGUAGES = List.of(
+            "ar", "bn", "cs", "de", "en", "es", "fa", "fil", "fr", "he", "hi", "id", "it", "ja", "ko",
+            "ms", "nl", "pl", "pt", "ru", "th", "tr", "uk", "ur", "vi", "zh", "zh_tw");
     private static final String DEFAULT = "en";
 
     private static volatile Map<String, ConfigurationNode> bundled;
@@ -99,7 +100,15 @@ public final class Localization {
         Locale locale = player == null ? null : player.getEffectiveLocale();
         if (locale == null) return DEFAULT;
         String code = locale.getLanguage().toLowerCase(Locale.ROOT);
+        // Minecraft reports Simplified and Traditional Chinese both as "zh"; the region tells them apart.
+        if (code.equals("zh") && isTraditionalChinese(locale)) code = "zh_tw";
         return files.containsKey(code) || bundled().containsKey(code) ? code : DEFAULT;
+    }
+
+    private static boolean isTraditionalChinese(Locale locale) {
+        String country = locale.getCountry().toUpperCase(Locale.ROOT);
+        return locale.getScript().equalsIgnoreCase("Hant")
+                || country.equals("TW") || country.equals("HK") || country.equals("MO");
     }
 
     private static List<ConfigurationNode> chain(String lang) {

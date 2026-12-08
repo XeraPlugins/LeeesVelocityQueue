@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (bn). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6কিউতে অবস্থান: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6কিউতে অবস্থান: &l%d"
+queue-position-title: "&6কিউতে অবস্থান: &l%d"
+server-full: "&r&68b8t পূর্ণ"
+server-down: "&c8b8t বন্ধ আছে। কিউ সাময়িকভাবে থামানো হয়েছে" # chat, while the main server is down
+queue-end: "&68b8t-তে সংযোগ করা হচ্ছে..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t পূর্ণ"
+    - "কিউতে অবস্থান: &l%position%"
+    - "&r&6আনুমানিক সময়: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6আপনার প্রায়োরিটি কিউ আছে, সার্ভারে জায়গা খালি হওয়া পর্যন্ত অপেক্ষা করুন"
+    - ""
+    - "&7যোগাযোগ: contact@8b8t.me"
+    - "&7আলোচনা: https://discord.8b8t.me"
+    - "&7ওয়েবসাইট: https://www.8b8t.me"
+    - "&7এগুলোই 8b8t-এর একমাত্র অফিসিয়াল ওয়েবসাইট ও যোগাযোগ"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6প্রায়োরিটি কিউ পেতে shop.8b8t.me থেকে র‍্যাঙ্ক কিনুন"
+    - ""
+    - "&7যোগাযোগ: contact@8b8t.me"
+    - "&7আলোচনা: https://discord.8b8t.me"
+    - "&7ওয়েবসাইট: https://www.8b8t.me"
+    - "&7এগুলোই 8b8t-এর একমাত্র অফিসিয়াল ওয়েবসাইট ও যোগাযোগ"
+    - ""

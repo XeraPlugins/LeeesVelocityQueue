@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (fil). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Posisyon sa pila: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Posisyon sa pila: &l%d"
+queue-position-title: "&6Posisyon sa pila: &l%d"
+server-full: "&r&6Puno na ang 8b8t"
+server-down: "&cDown ang 8b8t. Pansamantalang nakahinto ang pila" # chat, while the main server is down
+queue-end: "&6Kumokonekta sa 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&6Puno na ang 8b8t"
+    - "Posisyon sa pila: &l%position%"
+    - "&r&6Tinatayang oras: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6May priority queue ka, maghintay ng bakanteng puwesto sa server"
+    - ""
+    - "&7Kontak: contact@8b8t.me"
+    - "&7Usapan: https://discord.8b8t.me"
+    - "&7Website: https://www.8b8t.me"
+    - "&7Ito lang ang mga opisyal na website at kontak ng 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Bumili ng rank para makakuha ng priority queue sa shop.8b8t.me"
+    - ""
+    - "&7Kontak: contact@8b8t.me"
+    - "&7Usapan: https://discord.8b8t.me"
+    - "&7Website: https://www.8b8t.me"
+    - "&7Ito lang ang mga opisyal na website at kontak ng 8b8t"
+    - ""

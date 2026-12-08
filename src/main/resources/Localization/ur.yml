@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (ur). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6قطار میں پوزیشن: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6قطار میں پوزیشن: &l%d"
+queue-position-title: "&6قطار میں پوزیشن: &l%d"
+server-full: "&r&68b8t بھرا ہوا ہے"
+server-down: "&c8b8t بند ہے۔ قطار عارضی طور پر روک دی گئی ہے" # chat, while the main server is down
+queue-end: "&68b8t سے کنیکٹ ہو رہے ہیں..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t بھرا ہوا ہے"
+    - "قطار میں پوزیشن: &l%position%"
+    - "&r&6متوقع وقت: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6آپ کے پاس ترجیحی قطار ہے، سرور پر جگہ خالی ہونے کا انتظار کریں"
+    - ""
+    - "&7رابطہ: contact@8b8t.me"
+    - "&7گفتگو: https://discord.8b8t.me"
+    - "&7ویب سائٹ: https://www.8b8t.me"
+    - "&7یہی 8b8t کی واحد سرکاری ویب سائٹس اور رابطے ہیں"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6ترجیحی قطار کے لیے shop.8b8t.me سے رینک خریدیں"
+    - ""
+    - "&7رابطہ: contact@8b8t.me"
+    - "&7گفتگو: https://discord.8b8t.me"
+    - "&7ویب سائٹ: https://www.8b8t.me"
+    - "&7یہی 8b8t کی واحد سرکاری ویب سائٹس اور رابطے ہیں"
+    - ""

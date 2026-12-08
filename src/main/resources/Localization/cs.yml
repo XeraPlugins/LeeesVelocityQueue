@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (cs). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Pozice ve frontě: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Pozice ve frontě: &l%d"
+queue-position-title: "&6Pozice ve frontě: &l%d"
+server-full: "&r&68b8t je plný"
+server-down: "&c8b8t nefunguje. Fronta je dočasně pozastavena" # chat, while the main server is down
+queue-end: "&6Připojování k 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t je plný"
+    - "Pozice ve frontě: &l%position%"
+    - "&r&6Odhadovaný čas: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Máš prioritní frontu, počkej na volné místo na serveru"
+    - ""
+    - "&7Kontakt: contact@8b8t.me"
+    - "&7Diskuze: https://discord.8b8t.me"
+    - "&7Web: https://www.8b8t.me"
+    - "&7Toto jsou jediné oficiální weby a kontakty 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Kup si rank a získej prioritní frontu na shop.8b8t.me"
+    - ""
+    - "&7Kontakt: contact@8b8t.me"
+    - "&7Diskuze: https://discord.8b8t.me"
+    - "&7Web: https://www.8b8t.me"
+    - "&7Toto jsou jediné oficiální weby a kontakty 8b8t"
+    - ""

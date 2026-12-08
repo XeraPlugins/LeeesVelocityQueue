@@ -9,7 +9,7 @@ Designed for large servers with high traffic, **LeeesVelocityQueue** keeps playe
 
 - ✅ **2b2t-style queue** with a separate **priority queue** for ranked players
 - 🧑‍💼 **Admin bypass** to skip the queue entirely
-- 🌍 **13 languages**: each player automatically sees their Minecraft client's language (Arabic, Chinese, Dutch, English, French, Hebrew, Hindi, Italian, Japanese, Portuguese, Russian, Spanish and Turkish)
+- 🌍 **27 languages**: each player automatically sees their Minecraft client's language (Arabic, Bengali, Chinese (Simplified and Traditional), Czech, Dutch, English, Filipino, French, German, Hebrew, Hindi, Indonesian, Italian, Japanese, Korean, Malay, Persian, Polish, Portuguese, Russian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese)
 - 📍 **Queue position** in chat, above the hotbar and as a title, each switchable on or off
 - 📋 **Custom queue tab list** with position, **estimated wait time** and separate footers for priority and regular players, shown the moment a player is queued
 - ⏸️ **Outage handling**: if the main server goes down, everyone keeps their place, the queue pauses with a notice and resumes automatically when it's back
@@ -64,9 +64,11 @@ A sample configuration file is generated on first run.
 ### Languages
 
 All player-facing text (queue position, "8b8t is full", the server-down notice, "Connecting to 8b8t..."
-and the queue tab list) is in `Localization/<language>.yml` in the plugin folder, in the same 13 languages
-as 8b8tCore: `ar`, `en`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `nl`, `pt`, `ru`, `tr` and `zh`.
-Each player sees the file for their Minecraft client language, and any other language falls back to `en.yml`.
+and the queue tab list) is in `Localization/<language>.yml` in the plugin folder, in the same 27 languages
+as 8b8tCore: `ar`, `bn`, `cs`, `de`, `en`, `es`, `fa`, `fil`, `fr`, `he`, `hi`, `id`, `it`, `ja`, `ko`, `ms`, `nl`,
+`pl`, `pt`, `ru`, `th`, `tr`, `uk`, `ur`, `vi`, `zh` (Simplified) and `zh_tw` (Traditional, used for players in
+Taiwan, Hong Kong and Macau). Each player sees the file for their Minecraft client language, and any other
+language falls back to `en.yml`.
 Text supports `&` colour codes and `&#RRGGBB` hex colours.
 Missing files are created on start-up; edits are picked up by `/lvq reload`. A message left out of an edited
 file falls back to the built-in text, and setting a message to `""` hides it.

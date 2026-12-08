@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (ms). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Kedudukan dalam giliran: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Kedudukan dalam giliran: &l%d"
+queue-position-title: "&6Kedudukan dalam giliran: &l%d"
+server-full: "&r&68b8t penuh"
+server-down: "&c8b8t sedang tergendala. Giliran dihentikan sementara" # chat, while the main server is down
+queue-end: "&6Menyambung ke 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t penuh"
+    - "Kedudukan dalam giliran: &l%position%"
+    - "&r&6Anggaran masa: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Anda mempunyai giliran keutamaan, sila tunggu tempat kosong di pelayan"
+    - ""
+    - "&7Hubungi: contact@8b8t.me"
+    - "&7Perbincangan: https://discord.8b8t.me"
+    - "&7Laman web: https://www.8b8t.me"
+    - "&7Ini sahaja laman web dan kenalan rasmi 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Beli pangkat untuk mendapatkan giliran keutamaan di shop.8b8t.me"
+    - ""
+    - "&7Hubungi: contact@8b8t.me"
+    - "&7Perbincangan: https://discord.8b8t.me"
+    - "&7Laman web: https://www.8b8t.me"
+    - "&7Ini sahaja laman web dan kenalan rasmi 8b8t"
+    - ""

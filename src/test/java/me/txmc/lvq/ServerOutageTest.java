@@ -301,10 +301,30 @@ class ServerOutageTest {
     }
 
     @Test
+    void traditionalChineseIsPickedByRegion() {
+        Player taiwan = mock(Player.class);
+        when(taiwan.getEffectiveLocale()).thenReturn(Locale.TRADITIONAL_CHINESE);
+        Player china = mock(Player.class);
+        when(china.getEffectiveLocale()).thenReturn(Locale.SIMPLIFIED_CHINESE);
+        assertEquals("&r&68b8t 已滿", Localization.get(taiwan, "server-full"));
+        assertEquals("&r&68b8t 已满", Localization.get(china, "server-full"));
+    }
+
+    @Test
+    void everyBundledLanguageIsUsedForItsPlayers() {
+        for (String lang : Localization.LANGUAGES) {
+            if (lang.equals("en")) continue;
+            Player player = mock(Player.class);
+            when(player.getEffectiveLocale()).thenReturn(Locale.forLanguageTag(lang.replace('_', '-')));
+            assertNotEquals(en("queue-end"), Localization.get(player, "queue-end"), lang + " falls back to English");
+        }
+    }
+
+    @Test
     void everyBundledLanguageHasEveryMessage() {
         for (String lang : Localization.LANGUAGES) {
             Player player = mock(Player.class);
-            when(player.getEffectiveLocale()).thenReturn(Locale.forLanguageTag(lang));
+            when(player.getEffectiveLocale()).thenReturn(Locale.forLanguageTag(lang.replace('_', '-')));
             for (String key : List.of("queue-position", "queue-position-hotbar", "queue-position-title",
                     "server-full", "server-down", "queue-end")) {
                 assertNotNull(Localization.get(player, key), lang + " is missing " + key);

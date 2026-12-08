@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (ko). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6대기열 순서: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6대기열 순서: &l%d"
+queue-position-title: "&6대기열 순서: &l%d"
+server-full: "&r&68b8t 서버가 가득 찼습니다"
+server-down: "&c8b8t 서버가 다운되었습니다. 대기열이 일시 중지되었습니다" # chat, while the main server is down
+queue-end: "&68b8t에 접속 중..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t 서버가 가득 찼습니다"
+    - "대기열 순서: &l%position%"
+    - "&r&6예상 대기 시간: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6우선 대기열 상태입니다. 서버에 자리가 날 때까지 기다려 주세요"
+    - ""
+    - "&7문의: contact@8b8t.me"
+    - "&7커뮤니티: https://discord.8b8t.me"
+    - "&7웹사이트: https://www.8b8t.me"
+    - "&78b8t의 공식 웹사이트와 연락처는 이것뿐입니다"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6shop.8b8t.me에서 랭크를 구매하면 우선 대기열을 이용할 수 있습니다"
+    - ""
+    - "&7문의: contact@8b8t.me"
+    - "&7커뮤니티: https://discord.8b8t.me"
+    - "&7웹사이트: https://www.8b8t.me"
+    - "&78b8t의 공식 웹사이트와 연락처는 이것뿐입니다"
+    - ""
