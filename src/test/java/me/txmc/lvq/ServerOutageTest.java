@@ -294,10 +294,13 @@ class ServerOutageTest {
         when(spanish.getEffectiveLocale()).thenReturn(Locale.forLanguageTag("es-MX"));
         Player german = player(false, false);
         when(german.getEffectiveLocale()).thenReturn(Locale.GERMAN);
+        Player swedish = player(false, false);
+        when(swedish.getEffectiveLocale()).thenReturn(Locale.forLanguageTag("sv-SE"));
         online(400);
         worker.run();
         verify(spanish).sendMessage(translateChars("&r&68b8t está lleno"));
-        verify(german).sendMessage(translateChars(en("server-full")));
+        verify(german).sendMessage(translateChars("&r&68b8t ist voll"));
+        verify(swedish).sendMessage(translateChars(en("server-full")));
     }
 
     @Test
