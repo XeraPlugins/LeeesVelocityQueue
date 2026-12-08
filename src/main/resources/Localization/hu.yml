@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (hu). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Hely a sorban: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Hely a sorban: &l%d"
+queue-position-title: "&6Hely a sorban: &l%d"
+server-full: "&r&6A 8b8t megtelt"
+server-down: "&cA 8b8t nem elérhető. A sor ideiglenesen szünetel" # chat, while the main server is down
+queue-end: "&6Csatlakozás a 8b8t-hez..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&6A 8b8t megtelt"
+    - "Hely a sorban: &l%position%"
+    - "&r&6Becsült idő: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Elsőbbségi helyed van a sorban, kérlek várj egy szabad helyre a szerveren"
+    - ""
+    - "&7Kapcsolat: contact@8b8t.me"
+    - "&7Beszélgetés: https://discord.8b8t.me"
+    - "&7Weboldal: https://www.8b8t.me"
+    - "&7Ezek a 8b8t egyetlen hivatalos weboldalai és elérhetőségei"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Vásárolj rangot az elsőbbségi sorhoz a shop.8b8t.me oldalon"
+    - ""
+    - "&7Kapcsolat: contact@8b8t.me"
+    - "&7Beszélgetés: https://discord.8b8t.me"
+    - "&7Weboldal: https://www.8b8t.me"
+    - "&7Ezek a 8b8t egyetlen hivatalos weboldalai és elérhetőségei"
+    - ""

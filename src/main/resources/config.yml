@@ -1,4 +1,4 @@
-#LeeesVelocityQueue Version: 1.5.0 RELEASE
+#LeeesVelocityQueue Version: 1.5.1 RELEASE
 queue-server: "queue"
 main-server: "8b8t"
 main-server-slots: 500
@@ -8,7 +8,7 @@ queue-on-main-down: true #When true, players still on the main server after it s
 main-down-move-delay-seconds: 10 #How long the main server must be unreachable before players are moved off it
 queue-grace-ms: 1000 #Delay in milliseconds before a player is sent from the queue server to the main server
 transfers-per-second: 3 #Most players moved from the queue to the main server each second while slots are free
-# Message text is in plugins/leeesvelocityqueue/Localization/<language>.yml (27 languages, same as 8b8tCore).
+# Message text is in plugins/leeesvelocityqueue/Localization/<language>.yml (31 languages, same as 8b8tCore).
 # Players see their Minecraft client's language, falling back to en.yml. Edit the text there; these only turn displays on or off.
 messages:
   queue-position-chat-enabled: true #Whether the chat position message is sent

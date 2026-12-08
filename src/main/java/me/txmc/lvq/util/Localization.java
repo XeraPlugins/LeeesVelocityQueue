@@ -28,8 +28,8 @@ import java.util.stream.Stream;
  */
 public final class Localization {
     public static final List<String> LANGUAGES = List.of(
-            "ar", "bn", "cs", "de", "en", "es", "fa", "fil", "fr", "he", "hi", "id", "it", "ja", "ko",
-            "ms", "nl", "pl", "pt", "ru", "th", "tr", "uk", "ur", "vi", "zh", "zh_tw");
+            "ar", "bg", "bn", "cs", "de", "en", "es", "fa", "fil", "fr", "he", "hi", "hu", "id", "it", "ja",
+            "ko", "lt", "ms", "nl", "pl", "pt", "ro", "ru", "th", "tr", "uk", "ur", "vi", "zh", "zh_tw");
     private static final String DEFAULT = "en";
 
     private static volatile Map<String, ConfigurationNode> bundled;

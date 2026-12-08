@@ -1,0 +1,35 @@
+# LeeesVelocityQueue messages (ro). Players see the file matching their Minecraft language, falling back to en.yml.
+# Set a message to "" to hide it. Colour codes use &.
+queue-position: "&6Poziția în coadă: &l%d" # chat, every queue-position-chat-interval seconds
+queue-position-hotbar: "&6Poziția în coadă: &l%d"
+queue-position-title: "&6Poziția în coadă: &l%d"
+server-full: "&r&68b8t este plin"
+server-down: "&c8b8t nu funcționează. Coada este oprită temporar" # chat, while the main server is down
+queue-end: "&6Se conectează la 8b8t..." # when the player is moved to the main server
+tablist:
+  header:
+    - ""
+    - "&98builders&78tools"
+    - ""
+    - "&68b8t este plin"
+    - "Poziția în coadă: &l%position%"
+    - "&r&6Timp estimat: &l%wait%"
+    - ""
+  priority-queue-footer:
+    - ""
+    - "&6Ai prioritate în coadă, te rugăm să aștepți un loc liber pe server"
+    - ""
+    - "&7Contact: contact@8b8t.me"
+    - "&7Discuții: https://discord.8b8t.me"
+    - "&7Site: https://www.8b8t.me"
+    - "&7Acestea sunt singurele site-uri și contacte oficiale 8b8t"
+    - ""
+  normal-queue-footer:
+    - ""
+    - "&6Cumpără un rang pentru prioritate în coadă pe shop.8b8t.me"
+    - ""
+    - "&7Contact: contact@8b8t.me"
+    - "&7Discuții: https://discord.8b8t.me"
+    - "&7Site: https://www.8b8t.me"
+    - "&7Acestea sunt singurele site-uri și contacte oficiale 8b8t"
+    - ""
