@@ -1,4 +1,4 @@
-#LeeesVelocityQueue Version: 1.5.1 RELEASE
+#LeeesVelocityQueue Version: 1.5.2 RELEASE
 queue-server: "queue"
 main-server: "8b8t"
 main-server-slots: 500
@@ -21,12 +21,12 @@ messages:
 custom-query:
   enable: false
   query:
-    - "&98b&78t &8Queue Info"
-    - "&8Priority: &l%priority%"
-    - "&8Regular: &l%regular%"
-    - "&8Total in queue: &l%totalinqueue%"
-    - "&8Max players on main server: &l%maxplayers%"
-    - "&8Get a rank to receive priority queue at &chttps://shop.8b8t.me"
+    - "&98b&78t &6Queue Info"
+    - "&6Priority: &l%priority%"
+    - "&6Regular: &l%regular%"
+    - "&6Total in queue: &l%totalinqueue%"
+    - "&6Max players on main server: &l%maxplayers%"
+    - "&6Get a rank to receive priority queue at &chttps://shop.8b8t.me"
   #Leave empty to disable and use the server's actual version
   protocol-message: ""
   #-1 for +1 mode i.e 30/31 online, leave empty to disable and use the server's actual max players
